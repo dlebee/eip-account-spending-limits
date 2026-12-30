@@ -50,6 +50,7 @@ def wf(q, s, now):
         rng(s["per"], 2**32), rng(s["lmt"], 2**88), rng(s["spt"], 2**88), b.le(0, s["upd"]), b.le(s["upd"], now),
         b.le(s["spt"], s["lmt"]), rng(s["pPer"], 2**32), rng(s["pLmt"], 2**88), rng(s["pEff"], MAXT),
         rng(s["sav"], MAXADDR), rng(s["nSav"], MAXADDR), rng(s["nEff"], MAXT),
+        rng(s["gua"], MAXADDR), rng(s["nGua"], MAXADDR), rng(s["gEff"], MAXT),
         b.implies(s["lim"], b.lt(0, s["per"])), b.implies(b.not_(s["lim"]), b.eq(s["lmt"], 0)),
         b.implies(s["pend"], b.and_(s["lim"], b.not_(s["comp"]))),
         b.implies(b.and_(s["pend"], s["pHas"]), b.lt(0, s["pPer"])),
@@ -57,13 +58,14 @@ def wf(q, s, now):
 
 
 def saved(q, s, now, t):
-    """Unless the limit is gone by now, a savior is active at the later time t."""
+    """Unless the limit is gone by now, a savior is active at the later time t, and
+    so is a guardian until the account is compromised."""
     b = q.b
     gone = b.and_(s["pend"], b.not_(s["pHas"]), b.le(s["pEff"], now))
-    return b.implies(b.and_(s["lim"], b.not_(gone)), b.not_(b.eq(q.m.saviors(s, t)[0], 0)))
+    return b.implies(b.and_(s["lim"], b.not_(gone)), b.and_(b.not_(b.eq(q.m.saviors(s, t)[0], 0)), b.or_(s["comp"], b.not_(b.eq(q.m.guardians(s, t)[0], 0)))))
 
 
-OPS = ["debit", "credit", "set_limit", "remove_limit", "set_savior", "declare"]
+OPS = ["debit", "credit", "set_limit", "remove_limit", "set_savior", "set_guardian", "declare"]
 
 
 def apply(q, op, s, now):
@@ -79,6 +81,8 @@ def apply(q, op, s, now):
         n, ok = m.set_limit(s, now, False, 0, 0); return n, ok, 0
     if op == "set_savior":
         n, ok = m.set_savior(s, now, q.nat("a", MAXADDR), q.nat("self", MAXADDR)); return n, ok, 0
+    if op == "set_guardian":
+        n, ok = m.set_guardian(s, now, q.nat("a", MAXADDR), q.nat("self", MAXADDR)); return n, ok, 0
     n, ok = m.declare(s, now); return n, ok, 0
 
 
@@ -158,7 +162,7 @@ def queries(mut=None):
         q.show(wf(q, q.flat(n), now)); yield f"wellformed/{op}", q, f"{op} keeps the storage well-formed"
         q = Q(); s = q.state(); now = q.times(); t = q.times(now)
         q.assume(wf(q, s, now), saved(q, s, now, now), saved(q, s, now, t)); n, _, _ = apply(q, op, s, now)
-        q.show(saved(q, q.flat(n), now, t)); yield f"has_savior/{op}", q, f"{op} never leaves a limited account without a savior, at any later time"
+        q.show(saved(q, q.flat(n), now, t)); yield f"has_savior/{op}", q, f"{op} never leaves a limited account without a savior and a guardian, at any later time"
     q = Q(); b, m = q.b, q.m; s = q.state(); now = q.times(); q.assume(wf(q, s, now), saved(q, s, now, now), m.resolve(s, now)["lim"], b.not_(s["comp"]))
     q.show(m.declare(s, now)[1]); yield "killswitch/available", q, "the kill switch of a limited account always works"
 
@@ -195,6 +199,25 @@ def queries(mut=None):
         inv = lambda s: b.and_(b.implies(b.not_(s["nP"]), b.eq(s["sav"], s0)), b.implies(s["nP"], b.or_(b.and_(b.eq(s["sav"], s0), b.le(hz, s["nEff"])))))
         q.assume(wf(q, s, now), b.lt(now, hz), inv(s)); n, _, _ = apply(q, op, s, now); n = q.flat(n)
         q.assume(b.lt(t, hz)); q.show(inv(n), b.eq(m.saviors(n, t)[0], s0)); yield f"savior_kept/{op}", q, f"{op} by a thief can't replace the savior within 14 days"
+
+    # -- guardian --------------------------------------------------------------
+    for op in OPS:
+        q = Q(); b, m = q.b, q.m; s = q.state(); t0 = q.times(); now = q.times(t0); t = q.times(now); g0 = q.nat("G0", MAXADDR); hz = b.add(t0, DELAY)
+        inv = lambda s: b.and_(b.eq(s["gua"], g0), b.implies(s["gP"], b.le(hz, s["gEff"])))
+        q.assume(wf(q, s, now), b.lt(now, hz), inv(s)); n, _, _ = apply(q, op, s, now); n = q.flat(n)
+        q.assume(b.lt(t, hz)); q.show(inv(n), b.eq(m.guardians(n, t)[0], g0)); yield f"guardian_kept/{op}", q, f"{op} by a thief can't replace the guardian within 14 days"
+    q = Q(); b, m = q.b, q.m; s = q.state(); now = q.times(); c = q.nat("caller", MAXADDR)
+    q.assume(wf(q, s, now), saved(q, s, now, now), m.resolve(s, now)["lim"], b.not_(s["comp"]), b.eq(m.guardians(s, now)[0], c))
+    q.show(m.may_declare(s, now, c), m.declare(s, now)[1]); yield "guardian/can_declare", q, "the guardian can declare a limited account compromised, whatever happened to its key"
+    q = Q(); b, m = q.b, q.m; s = q.state(); now = q.times(); c = q.nat("caller", MAXADDR)
+    q.assume(wf(q, s, now), b.not_(b.eq(m.guardians(s, now)[0], c))); q.show(b.not_(m.may_declare(s, now, c))); yield "guardian/only", q, "nobody else can use the declaration of the guardian"
+    q = Q(); b, m = q.b, q.m; s = q.state(); now = q.times(); me = q.nat("self", MAXADDR); act = m.guardians(s, now)[0]
+    q.assume(wf(q, s, now), saved(q, s, now, now), b.not_(s["comp"]), m.resolve(s, now)["lim"], b.not_(b.eq(act, me))); n, ok = m.set_guardian(s, now, act, me)
+    q.show(ok, b.not_(n["gP"]), b.eq(n["gua"], act)); yield "owner/cancel_guardian", q, "the owner can cancel a scheduled guardian change"
+
+    q = Q(); b, m = q.b, q.m; s = q.state(); t0 = q.times(); h = m.resolve(s, t0); q.assume(wf(q, s, t0), b.not_(h["lim"])); sav, gua = m.saviors(s, t0)[0], m.guardians(s, t0)[0]
+    n, ok = m.set_limit(s, t0, True, q.nat("l"), q.nat("p")); n = q.flat(n); q.assume(ok); t = q.times(t0)
+    q.show(b.eq(m.saviors(n, t)[0], sav), b.eq(m.guardians(n, t)[0], gua)); yield "owner/first_limit", q, "when a first limit is set, no change of the savior or guardian is on its way"
 
     # -- compromised accounts ----------------------------------------------------
     for op in OPS:
@@ -247,7 +270,7 @@ def main():
             print(f"{'PROVED' if good else 'FAILED'}  {n:28} {t:5.1f}s  {d}" + ("" if good else f"   [{r}, assumptions {v}]"))
         print(f"\n{len(jobs) - bad} of {len(jobs)} proved, assumptions of {len(sane)} checked to be satisfiable")
     else:
-        muts = "ignore_rate round_up keep_updated reset_spent compromised_spends limit_without_savior ignore_savior_removal weaken_at_once savior_at_once declare_without_savior declare_keeps_next".split()
+        muts = "ignore_rate round_up keep_updated reset_spent compromised_spends limit_without_savior ignore_savior_change weaken_at_once savior_at_once declare_without_savior declare_keeps_next limit_without_guardian ignore_guardian_change guardian_at_once guardian_not_checked".split()
         jobs = [(mu, [(n, pool.submit(z3, q.text(), f"{mu}@{n}", 10)) for n, q, _ in queries(mu) if not isinstance(q, str)]) for mu in muts]
         for mu, fs in jobs:
             hit = [n for n, f in fs if f.result()[0] == "sat"]; bad += not hit

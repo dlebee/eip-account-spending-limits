@@ -11,6 +11,7 @@ FIELDS = {  # name: sort
     "lim": "Bool", "comp": "Bool", "pend": "Bool", "per": "Int", "upd": "Int", "lmt": "Int", "spt": "Int",
     "pHas": "Bool", "pPer": "Int", "pEff": "Int", "pLmt": "Int",
     "sav": "Int", "nP": "Bool", "nEff": "Int", "nSav": "Int",
+    "gua": "Int", "gP": "Bool", "gEff": "Int", "nGua": "Int",
 }
 
 
@@ -117,6 +118,12 @@ class Model:
         b = self.b
         return dict(s, sav=active, nP=present, nSav=b.ite(present, sav, 0), nEff=b.ite(present, eff, 0))
 
+    # The guardian has the same rules in slots of its own. These two let the code
+    # for the savior run on them.
+    def as_savior(self, s): return dict(s, sav=s["gua"], nP=s["gP"], nEff=s["gEff"], nSav=s["nGua"])
+
+    def guardians(self, s, now): return self.saviors(self.as_savior(s), now)
+
     def restricted(self, h): return self.b.or_(h["lim"], h["comp"])
 
     def available(self, h):  # Header.Available
@@ -144,11 +151,15 @@ class Model:
         b = self.b
         h = self.resolve(s, now)
         active, sched = self.saviors(s, now)
-        saved = b.and_(b.not_(b.eq(active, 0)), b.not_(b.and_(sched, b.eq(s["nSav"], 0))))
+        saved = b.and_(b.not_(b.eq(active, 0)), b.not_(sched))
+        guardian, g_sched = self.guardians(s, now)
+        guarded = b.and_(b.not_(b.eq(guardian, 0)), b.not_(g_sched))
+        if self.mut == "limit_without_guardian": guarded = True
+        if self.mut == "ignore_guardian_change": guarded = b.not_(b.eq(guardian, 0))
         if self.mut == "limit_without_savior": saved = True
-        if self.mut == "ignore_savior_removal": saved = b.not_(b.eq(active, 0))
+        if self.mut == "ignore_savior_change": saved = b.not_(b.eq(active, 0))
         valid = b.or_(b.not_(has), b.and_(b.le(0, l), b.lt(l, 2**88), b.lt(0, p), b.lt(p, 2**32)))
-        ok = b.and_(valid, b.not_(h["comp"]), b.or_(h["lim"], b.and_(has, saved)))
+        ok = b.and_(valid, b.not_(h["comp"]), b.or_(h["lim"], b.and_(has, saved, guarded)))
         at_once = b.or_(b.not_(h["lim"]), b.and_(has, self.stronger(l, p, h["lmt"], h["per"])))
         if self.mut == "weaken_at_once": at_once = True
         now_ = dict(self.install(h, has, l, p, now), pend=False)
@@ -164,7 +175,16 @@ class Model:
         eff = now if self.mut == "savior_at_once" else b.add(now, DELAY)
         return self.pick(ok, self.store_saviors(s, active, change, a, eff), s), ok
 
-    def declare(self, s, now):  # declareCompromised, declareCompromisedBySig
+    def set_guardian(self, s, now, a, account):  # setGuardian
+        n, ok = self.set_savior(self.as_savior(s), now, a, account)
+        if self.mut == "guardian_at_once": n = dict(n, nEff=self.b.ite(n["nP"], now, n["nEff"]))
+        return dict(s, gua=n["sav"], gP=n["nP"], gEff=n["nEff"], nGua=n["nSav"]), ok
+
+    def may_declare(self, s, now, caller):  # the authorization of declareCompromisedFor
+        if self.mut == "guardian_not_checked": return True
+        return self.b.eq(self.guardians(s, now)[0], caller)
+
+    def declare(self, s, now):  # declareCompromised, declareCompromisedBySig, declareCompromisedFor
         b = self.b
         h = self.resolve(s, now)
         active, _ = self.saviors(s, now)

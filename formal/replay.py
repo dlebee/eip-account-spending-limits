@@ -7,12 +7,13 @@ m = Model(Concrete(), sys.argv[2] if len(sys.argv) > 2 else None)
 
 
 def decode(slots):
-    h, p, sv, n = (int(x, 16) for x in slots)
+    h, p, sv, n, gu, ng = (int(x, 16) for x in slots)
     bits = lambda v, hi, w: (v >> (hi - w)) & ((1 << w) - 1)
     return {"lim": bool(h >> 248 & 1), "comp": bool(h >> 248 & 2), "pend": bool(h >> 248 & 4),
             "per": bits(h, 248, 32), "upd": bits(h, 216, 40), "lmt": bits(h, 176, 88), "spt": bits(h, 88, 88),
             "pHas": bits(p, 256, 8) != 0, "pPer": bits(p, 248, 32), "pEff": bits(p, 216, 40), "pLmt": bits(p, 176, 88),
-            "sav": sv, "nP": bits(n, 256, 8) != 0, "nEff": bits(n, 224, 64), "nSav": bits(n, 160, 160)}
+            "sav": sv, "nP": bits(n, 256, 8) != 0, "nEff": bits(n, 224, 64), "nSav": bits(n, 160, 160),
+            "gua": gu, "gP": bits(ng, 256, 8) != 0, "gEff": bits(ng, 224, 64), "nGua": bits(ng, 160, 160)}
 
 
 stats = collections.Counter(); bad = 0
@@ -29,6 +30,9 @@ for i, tr in enumerate(json.load(open(sys.argv[1]))):
             elif op == "set_limit": s, ok = m.set_limit(s, now, True, a, b)
             elif op == "remove_limit": s, ok = m.set_limit(s, now, False, 0, 0)
             elif op == "set_savior": s, ok = m.set_savior(s, now, a, me)
+            elif op == "set_guardian": s, ok = m.set_guardian(s, now, a, me)
+            elif op == "declare_for":
+                if m.may_declare(s, now, caller): s, ok = m.declare(s, now)
             elif op == "declare": s, ok = m.declare(s, now)
             else: ok = m.may_sweep(s, now, caller)
             if limited: s, _ = m.credit(s, now, refund)

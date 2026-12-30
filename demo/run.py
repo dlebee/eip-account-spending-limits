@@ -63,11 +63,13 @@ def main():
         genesis["config"]["accountLimitsTime"] = 0
         for a in accounts:
             genesis["alloc"][a.addr[2:].lower()] = {"balance": hex(100 * ETH)}
-        # The savior of the protected account was registered over 14 days ago.
-        slot = guarded.addr.lower() + "0" * 22 + "02"
+        # The savior and the guardian of the protected account were registered over 14
+        # days ago.
+        slot = guarded.addr.lower() + "0" * 22
         genesis["alloc"][SYSTEM[2:].lower()] = {
             "balance": "0x0", "nonce": "0x1", "code": "0xfe",
-            "storage": {slot: "0x" + savior.addr[2:].lower().rjust(64, "0")}}
+            "storage": {slot + "02": "0x" + savior.addr[2:].lower().rjust(64, "0"),
+                        slot + "04": "0x" + tower.addr[2:].lower().rjust(64, "0")}}
         json.dump(genesis, open(f"{tmp}/genesis.json", "w"))
         sh(GETH, "init", "--datadir", tmp, f"{tmp}/genesis.json")
         node = subprocess.Popen(

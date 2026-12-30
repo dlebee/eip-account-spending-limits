@@ -19,8 +19,8 @@
   "recovery": {
     "compromised": "true",
     "thief_blocked": true,
-    "owner_transaction": "d an error response: error code -32000: transaction fee exceeds account spending limit: available 0, tx fee 578993550000",
-    "eth_rescued": 99.0057607346007,
+    "owner_transaction": "d an error response: error code -32000: transaction fee exceeds account spending limit: available 0, tx fee 578996250000",
+    "eth_rescued": 99.00575944032602,
     "eth_left": 0.0,
     "tokens_rescued": 990.0
   },

@@ -3,9 +3,13 @@ CAUGHT  round_up                 counterexample in bucket/split, thief/debit, th
 CAUGHT  keep_updated             counterexample in bucket/split, thief/debit, thief/credit, thief/set_limit, thief/remove_limit, thief/declare
 CAUGHT  reset_spent              counterexample in thief/set_limit, owner/cancel_limit
 CAUGHT  compromised_spends       counterexample in compromised/debit
-CAUGHT  limit_without_savior     counterexample in has_savior/set_limit
-CAUGHT  ignore_savior_removal    counterexample in has_savior/set_limit
+CAUGHT  limit_without_savior     counterexample in has_savior/set_limit, owner/first_limit
+CAUGHT  ignore_savior_change     counterexample in has_savior/set_limit, owner/first_limit
 CAUGHT  weaken_at_once           counterexample in thief/set_limit, thief/remove_limit
-CAUGHT  savior_at_once           counterexample in savior_kept/set_savior
+CAUGHT  savior_at_once           counterexample in savior_kept/set_savior, guardian_kept/set_guardian
 CAUGHT  declare_without_savior   counterexample in wellformed/declare
 CAUGHT  declare_keeps_next       counterexample in wellformed/declare, killswitch/sweep
+CAUGHT  limit_without_guardian   counterexample in has_savior/set_limit, owner/first_limit
+CAUGHT  ignore_guardian_change   counterexample in has_savior/set_limit, owner/first_limit
+CAUGHT  guardian_at_once         counterexample in has_savior/set_guardian, guardian_kept/set_guardian
+CAUGHT  guardian_not_checked     counterexample in guardian/only

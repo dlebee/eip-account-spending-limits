@@ -40,4 +40,7 @@ Version B combines the second and the last option. They are independent, so eith
 
 ## Status
 
-This is text only. Neither the prototype nor the formal model covers version B.
+The prototype implements version B on the [`version-b` branch of the geth fork](https://github.com/dlebee/go-ethereum/compare/account-spending-limits...version-b).
+A test runs the attack above: without a reaction the thief takes everything, and with the guardian the savior recovers it.
+
+EIP-8585 is not implemented in geth. Its effect on `ECRECOVER` was only simulated in a test.
