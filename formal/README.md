@@ -3,9 +3,10 @@
 | File | Purpose |
 | --- | --- |
 | `model.py` | The accounting and system contract rules, written once, for both proofs and replay |
-| `prove.py` | 55 properties, proven with Z3 (4.13.0). Results in `proofs.txt`, queries are written to `smt/` |
-| `prove.py --mutants` | 11 deliberate defects, each of which must break a proof. Results in `mutants.txt` |
+| `prove.py` | 71 properties, proven with Z3 (4.13.0). Results in `proofs.txt`, queries are written to `smt/` |
+| `prove.py --mutants` | 15 deliberate defects, each of which must break a proof. Results in `mutants.txt` |
 | `replay.py` | Compares the model with transactions recorded from geth. Results in `replay.txt` |
+| `AUDIT.md` | Findings of the AI audit of version B, and what was done about them |
 
 ## Main theorem
 
@@ -17,12 +18,19 @@ Let `t` be the seconds since the start, at most 14 days, with no earlier schedul
 Proven by induction: the invariant holds at the start (`init/thief`), every operation keeps it (`thief/*`), and it implies
 the bound (`thief/conclusion`). There is no bound on values or on the number of steps.
 
+## The guardian
+
+The guardian can declare a limited account compromised whatever happened to its key, and nobody else can use this function. A thief
+cannot replace the savior or the guardian within 14 days, again with no earlier scheduled change taking effect in between.
+
 ## What this does not prove
 
 - **The Go code itself.** The proofs are about the model. The link is the replay: the same functions, run on numbers, match geth's
-  result and all four storage slots on 16,000 randomized transactions. That is strong evidence, not a proof.
+  result and all six storage slots on 16,000 randomized transactions. That is strong evidence, not a proof.
 - **That every outflow is checked.** The places where geth lowers a balance were listed by hand and are covered by tests.
 - Gas costs, reverts of call frames, signature checks, block access lists, and the transaction pool.
+- **That whoever calls for an account speaks for its owner.** The audit found a critical flaw of this kind: anyone could opt in
+  contracts that make calls chosen by their users. The rule against it, on the code of the account, is tested but not modelled.
 - Balances: a transfer can also fail because the account is empty.
 - Dates after the year 36,000 (timestamps are stored in 40 bits).
 - Z3 itself is trusted. The queries are standard SMT-LIB, so another solver can check them.

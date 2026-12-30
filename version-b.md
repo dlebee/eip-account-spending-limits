@@ -19,7 +19,18 @@ The second problem exists in the draft on `main` with EIP-7851 alone. A test aga
 
 Fixing only the first problem would open the second one for EIP-8585 too: today the old key of the owner still counts there.
 
-## Options
+## A third problem, found by an audit
+
+**3. A stranger can opt in contracts that make calls chosen by their users.** The bridges of rollups are an example. The stranger makes
+the contract name them as its savior, waits 14 days, makes it declare itself compromised, and takes all its ETH. The draft on `main`
+has this problem too. A test with a small contract of this kind confirms it.
+
+In version B, a contract can only opt in while it is being created. An account with a key can still do so at any time. The drawback
+is that existing contract wallets cannot use the feature.
+
+All findings are listed in [`formal/AUDIT.md`](./formal/AUDIT.md). It is an AI audit, and does not replace a human one.
+
+## Options for the first two problems
 
 | Option | Fixes 1 | Fixes 2 | Drawback |
 | --- | --- | --- | --- |
@@ -36,7 +47,8 @@ Version B combines the second and the last option. They are independent, so eith
 1. Should a limit require a guardian, or only recommend one?
 2. Is an address that can disable the account, but not take the funds, acceptable to users?
 3. Should `declareCompromisedBySig` stay at all, once there is a guardian?
-4. If an account returns to an earlier post-quantum key, a declaration signed with it counts again. Is a nonce needed?
+4. Is there a safe way for existing contract wallets to opt in?
+5. If an account returns to an earlier post-quantum key, a declaration signed with it counts again. Is a nonce needed?
 
 ## Status
 

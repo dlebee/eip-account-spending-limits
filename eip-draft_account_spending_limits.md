@@ -135,7 +135,7 @@ If neither `LIMITED` nor `COMPROMISED` is set in the stored header, there is no 
 
 - the cost of accessing the header slot, `COLD_STORAGE_ACCESS` or `WARM_ACCESS`
 - if `PENDING` is set in the stored header, the cost of accessing the pending limit slot
-- if `LIMITED` is set and `COMPROMISED` is not, `STORAGE_WRITE`, unless the header slot was already changed in this transaction
+- if `LIMITED` is set and `COMPROMISED` is not, `STORAGE_WRITE`, unless the header slot was already changed in this transaction or a scheduled removal of the limit is effective
 
 The slots charged for are added to `accessed_storage_keys`.
 
@@ -206,7 +206,7 @@ Storage is metered like `SLOAD` and `SSTORE` under [EIP-8037](./eip-8037.md) and
 
 ### Transaction pools
 
-Nodes SHOULD reject a transaction whose maximum fee exceeds what is available to the sender at the head of the chain. Block builders MUST expect that pooled transactions of a limited sender become invalid as earlier ones use up the allowance.
+Nodes SHOULD reject a transaction if its maximum fee, together with those of the sender's other pending transactions, exceeds what is available to the sender at the head of the chain. They SHOULD drop the pooled transactions of an account that was declared compromised, as none of them can become valid again. Block builders MUST expect that pooled transactions of a limited sender become invalid as earlier ones use up the allowance.
 
 ## Rationale
 
@@ -415,7 +415,7 @@ If such a contract opts in anyway when it is created, its limit SHOULD be well a
 
 ### Transaction pools
 
-A limited sender can invalidate its own pooled transactions by spending the allowance. This is already possible with the balance, and the same per-sender bounds on pooled transactions apply. A block builder skips the transactions that became invalid.
+A limited sender can invalidate its own pooled transactions by spending the allowance. This is already possible with the balance, and the same per-sender bounds on pooled transactions apply. A declaration invalidates them all, and one transaction of a guardian contract can declare many accounts. Each account can only be declared once, and setting it up takes `CHANGE_DELAY`. A block builder skips the transactions that became invalid.
 
 ### Contracts with several users of one key
 
