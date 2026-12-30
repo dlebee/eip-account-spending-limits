@@ -1,0 +1,373 @@
+---
+title: Protocol-Enforced Account Spending Limits
+description: Opt-in limits on the ETH leaving an account, with a recovery address that takes over once the account is declared compromised
+author: David Lebee (@dlebee)
+discussions-to: https://ethereum-magicians.org/t/TODO
+status: Draft
+type: Standards Track
+category: Core
+created: 2026-12-29
+requires: 712, 1559, 2780, 2929, 4844, 7702, 7708, 7928, 8037, 8038
+---
+
+## Abstract
+
+An account can opt in to a limit on how much ETH may leave it over time. The protocol enforces the limit wherever a balance decreases: transaction value, `CALL`, `CREATE`, `CREATE2`, `SELFDESTRUCT` and transaction fees. The limit is a token bucket held in one storage slot of a system contract. Tightening a limit is immediate, loosening it takes 14 days. An account can be declared compromised, which irreversibly stops every ordinary outflow and lets a recovery address registered in advance, the savior, move the remaining funds. Accounts that do not opt in keep their current behavior.
+
+## Motivation
+
+A leaked key means the immediate loss of everything it controls. Existing defenses put a policy in the code of the account, which leaves two gaps for ETH:
+
+- **The key outranks the policy.** The key of an [EIP-7702](./eip-7702.md) account can replace the delegation, and with it the policy that was meant to contain that key. [EIP-7851](./eip-7851.md) closes this gap by giving up the key altogether.
+- **Fees are not covered.** Fees are taken before any account code runs. A thief can move a balance to a colluding block builder as priority fees.
+
+Accounts that never adopt code have no protection at all.
+
+Account code cannot close either gap while the key remains valid. What is missing is a bound on the loss that holds whoever controls the account, and a way to use the time it buys to recover the rest.
+
+## Specification
+
+The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174).
+
+### Parameters
+
+| Name                        | Value                                        |
+| --------------------------- | -------------------------------------------- |
+| `ACCOUNT_SECURITY_ADDRESS`  | `0x0000000000000000000000000000000000005EC5` (placeholder) |
+| `ACCOUNT_SECURITY_CODE`     | `0xfe`                                       |
+| `CHANGE_DELAY`              | `1209600` seconds (14 days)                  |
+| `LIMITED_SENDER_GAS`        | `COLD_STORAGE_ACCESS + STORAGE_WRITE` (12100) |
+
+`COLD_STORAGE_ACCESS`, `WARM_ACCESS` and `STORAGE_WRITE` are defined in [EIP-8038](./eip-8038.md). `now` is the timestamp of the current block.
+
+### State
+
+The state is kept in the storage of `ACCOUNT_SECURITY_ADDRESS`. Field `f` of `account` is at the key `account || 0x0000000000000000000000 || f`, the address taking the first 20 bytes and `f` the last. Values are big-endian, packed from the most significant byte.
+
+| Field | Name           | Layout                                                                              |
+| ----- | -------------- | ----------------------------------------------------------------------------------- |
+| 0     | header         | `flags: 8, period: 32, updated: 40, limit: 88, spent: 88`                            |
+| 1     | pending limit  | `has_limit: 8, period: 32, effective_at: 40, limit: 88, zero: 88`                    |
+| 2     | savior         | `zero: 96, savior: 160`                                                             |
+| 3     | pending savior | `present: 8, zero: 24, effective_at: 64, savior: 160`                                |
+
+The flags are `LIMITED = 1`, `COMPROMISED = 2` and `PENDING = 4`.
+
+### Accounting
+
+```python
+def load(account) -> Header:
+    h = decode(sload(header_key(account)))
+    settle(h)
+    if h.PENDING and not h.COMPROMISED:
+        p = decode(sload(pending_limit_key(account)))
+        if now >= p.effective_at:
+            h.PENDING = False
+            set_limit(h, p if p.has_limit else None)
+    return h
+
+def settle(h):
+    if h.LIMITED and now > h.updated:
+        restored = h.limit * (now - h.updated) // h.period
+        h.spent = max(0, h.spent - restored)
+        h.updated = now
+
+def set_limit(h, new):
+    if new is None:
+        h.LIMITED, h.limit, h.period, h.updated, h.spent = False, 0, 0, 0, 0
+    else:
+        h.LIMITED, h.limit, h.period, h.updated = True, new.limit, new.period, now
+        h.spent = min(h.spent, new.limit)
+
+def available(h) -> int:
+    if h.COMPROMISED:
+        return 0
+    return h.limit - h.spent if h.LIMITED else UNLIMITED
+
+def debit(account, amount) -> bool:
+    h = load(account)
+    if amount == 0 or not (h.LIMITED or h.COMPROMISED):
+        return True
+    if amount > available(h):
+        return False
+    h.spent += amount
+    sstore(header_key(account), encode(h))
+    return True
+
+def credit(account, amount):
+    h = load(account)
+    if h.LIMITED and h.spent > 0 and amount > 0:
+        h.spent = max(0, h.spent - amount)
+        sstore(header_key(account), encode(h))
+```
+
+For a constant limit, the ETH leaving an account within any `t` seconds is at most `limit + limit * t / period`.
+
+### Value transfers
+
+A transfer from an account to itself is exempt. For every other transfer of a non-zero amount, `debit(from, amount)` is evaluated. If it returns `False`:
+
+- `CALL` MUST behave as if the balance was insufficient: it pushes `0` and returns the forwarded gas.
+- `CREATE` and `CREATE2` MUST behave as if the balance was insufficient, without incrementing the nonce.
+- `SELFDESTRUCT` MUST halt exceptionally.
+- For the value of a transaction, the top-level frame MUST fail like a `REVERT` with empty return data. The transaction is included, its nonce is used, and the gas used is paid for. This applies to calls and to contract creations.
+
+The debit is part of the call frame and MUST be reverted along with it. Transfers of system calls and credits such as withdrawals and priority fees are not affected.
+
+### Transaction fees
+
+Let `limited` be whether the sender has `LIMITED` or `COMPROMISED` set according to `load` at the start of the transaction. If so:
+
+1. The transaction is invalid if `gas_limit * max_fee_per_gas + blob_gas * max_fee_per_blob_gas` exceeds `available`. The fee caps are those of [EIP-1559](./eip-1559.md) and [EIP-4844](./eip-4844.md), and terms a transaction type does not have are zero.
+2. The fee deducted in advance is recorded with `debit`, together with its deduction from the balance.
+3. `LIMITED_SENDER_GAS` is added to the intrinsic gas of [EIP-2780](./eip-2780.md). The transaction is invalid if its gas limit does not cover the sum.
+4. ETH returned for unused gas is recorded with `credit`.
+
+The header key of the sender is added to the `accessed_storage_keys` of [EIP-2929](./eip-2929.md), as is the pending limit key if it was read. The intrinsic gas of senders without a limit does not change.
+
+### Gas of value transferring opcodes
+
+When `CALL`, `CREATE`, `CREATE2` or `SELFDESTRUCT` would move a non-zero amount to another account, the header slot of the executing account is read before computing the gas available to a new frame. For `CALL`, this only happens if the remaining gas is at least `CALL_VALUE`, as defined in EIP-8038. With less, the opcode runs out of gas anyway.
+
+If neither `LIMITED` nor `COMPROMISED` is set in the stored header, there is no additional charge. Otherwise the following is charged:
+
+- the cost of accessing the header slot, `COLD_STORAGE_ACCESS` or `WARM_ACCESS`
+- if `PENDING` is set in the stored header, the cost of accessing the pending limit slot
+- if `LIMITED` is set and `COMPROMISED` is not, `STORAGE_WRITE`, unless the header slot was already changed in this transaction
+
+The slots charged for are added to `accessed_storage_keys`.
+
+### Block access lists
+
+Every slot read or written by the rules above MUST be recorded in the block access list of [EIP-7928](./eip-7928.md), whether or not gas was charged for it. This includes the header slot of every transaction sender, even if the transaction has no value, and the pending limit slot if `PENDING` was set in the header at the start of the transaction.
+
+### System contract
+
+`ACCOUNT_SECURITY_CODE` is deployed at `ACCOUNT_SECURITY_ADDRESS` before activation, with a transaction that has no known private key. From activation on, `CALL` and `STATICCALL` to the address, as well as transactions, execute the following interface natively. `DELEGATECALL`, `CALLCODE` and accounts delegating to the address execute the code, which halts.
+
+```solidity
+interface IAccountSecurity {
+    event SpendingLimitSet(address indexed account, uint256 limit, uint64 period, uint256 effectiveAt);
+    event CompromisedSaviorSet(address indexed account, address indexed savior, uint256 effectiveAt);
+    event Compromised(address indexed account, address indexed savior);
+    event SaviorSweep(address indexed account, address indexed destination, uint256 amount);
+
+    function setSpendingLimit(uint256 limit, uint64 period) external;
+    function removeSpendingLimit() external;
+    function setCompromisedSavior(address savior) external;
+    function declareCompromised() external;
+    function declareCompromisedBySig(address account, uint8 v, bytes32 r, bytes32 s) external;
+    function saviorSweep(address account, address destination, uint256 amount) external returns (uint256);
+
+    function isCompromised(address account) external view returns (bool);
+    function saviorOf(address account) external view returns (address);
+    function pendingSaviorOf(address account) external view returns (bool scheduled, address savior, uint256 effectiveAt);
+    function spendingLimitOf(address account) external view returns (bool limited, uint256 limit, uint64 period, uint256 available);
+    function pendingLimitOf(address account) external view returns (bool scheduled, uint256 limit, uint64 period, uint256 effectiveAt);
+}
+```
+
+Below, `account` is `msg.sender` unless it is a parameter. A failed condition reverts. All functions reject ETH, and those not marked `view` halt in a static context.
+
+**`setSpendingLimit`** requires `limit < 2**88`, `0 < period < 2**32`, and that the account is not compromised.
+
+- If the account has no limit, it MUST have an active savior and no scheduled removal of it. The limit applies immediately.
+- If the account has a limit and `limit <= old.limit` and `limit * old.period <= old.limit * period`, the new limit applies immediately and `PENDING` is cleared. Repeating the current limit thereby cancels a scheduled change.
+- Otherwise the change is scheduled for `now + CHANGE_DELAY`, replacing any change scheduled before.
+
+**`removeSpendingLimit`** requires a limit on an account that is not compromised. The removal is scheduled in the same way. The event reports it with a limit and period of zero.
+
+**`setCompromisedSavior`** requires that the account is not compromised and that `savior` is not the account itself. It rejects the zero address while a limit is set. Naming the active savior cancels a scheduled change. Any other address, including the first one and zero for a removal, is scheduled for `now + CHANGE_DELAY`, replacing any change scheduled before.
+
+**`declareCompromised`** requires an active savior and an account that is not yet compromised. It sets `COMPROMISED`, and discards scheduled changes that are not yet effective. There is no way back.
+
+**`declareCompromisedBySig`** does the same for the signer of an [EIP-712](./eip-712.md) message `DeclareCompromised(address account)` in the domain `(name: "AccountSecurity", version: "1", chainId, verifyingContract: ACCOUNT_SECURITY_ADDRESS)`. `v` MUST be 27 or 28, and `s` MUST NOT exceed half the curve order. It fails if the account has code that is not an EIP-7702 delegation.
+
+**`saviorSweep`** requires that `account` is compromised, `msg.sender` is its savior, and `destination` is another account. It moves `amount`, or the whole balance for `2**256 - 1`, without executing code at `destination`. The limit does not apply. The transfer log of [EIP-7708](./eip-7708.md) is emitted.
+
+A scheduled savior becomes active at its `effective_at` without a further transaction.
+
+Storage is metered like `SLOAD` and `SSTORE` under [EIP-8037](./eip-8037.md) and EIP-8038, but without refunds. Logs cost the same as the `LOG` opcodes. A signature costs 3000 gas, plus the access to the account. A sweep is charged an account access and `ACCOUNT_WRITE` for both accounts, and the state gas of a new account if `destination` is empty.
+
+### Transaction pools
+
+Nodes SHOULD reject a transaction whose maximum fee exceeds what is available to the sender at the head of the chain. Block builders MUST expect that pooled transactions of a limited sender become invalid as earlier ones use up the allowance.
+
+## Rationale
+
+### Protocol instead of account
+
+Any policy in account code can be removed by whoever may change the code, and never sees fees. Only the protocol is in the path of every outflow.
+
+One argument for asset-level limits does not carry over to ETH. A token allowance lets a contract take tokens without involving the owner's wallet, but ETH has no allowances. The case for ETH rests on delegation replacement, fees, and accounts without code.
+
+### Relation to other proposals
+
+EIP-7851 lets an account disable its key, after which wallet code can enforce a policy that the key cannot remove. This is the better tool for users willing to depend on their wallet code entirely. This proposal serves those who keep a key, and it still bounds the loss if the wallet code itself has a flaw.
+
+### Fees count
+
+Without this, a thief could move the whole balance to a colluding block builder. Validity uses the maximum fee, as the balance check does. The actual fee is what is recorded.
+
+### No bypass
+
+There is no opcode or flag to send ETH without counting it. For an account with a key or a delegation, whoever holds the key chooses the code and would use the bypass. The same goes for a wallet that executes arbitrary calls, if the bypass can be reached by a call.
+
+A contract whose code nobody can change is different, as only its own functions could use an exempt transfer. Such a contract does not need one, however: it can stay without a limit, or keep the funds that need no limit in a second contract that does not opt in. Whether that justifies an exemption for contracts with fixed code is left for discussion.
+
+### Token bucket
+
+A true rolling window needs a record of every transfer. A token bucket needs one slot. Its cost is that up to twice the limit can leave within one period, starting from a full bucket. A window that resets at fixed times has the same worst case.
+
+### Loosening is delayed, tightening is not
+
+A thief with the key can call every function the owner can. All that helps the thief takes 14 days and emits an event, and all that helps the owner is immediate. If the owner reacts within that time, changes scheduled by the thief never take effect.
+
+A new limit counts as tighter only if both the amount and the rate are no higher. Comparing the amount alone would let a thief shorten the period.
+
+### Limits require a savior
+
+Tightening at once has a downside: a thief can set a limit of zero, after which the account cannot pay for any transaction. Without a savior that would hold the funds hostage. Since a limited account always has a savior, they can be recovered. For the same reason, an account without a savior cannot be declared compromised.
+
+### Declaration by signature
+
+A thief can keep the allowance at zero just by spending it, so the owner may be unable to pay for `declareCompromised`. A signature can be relayed by anyone. It can also be made in advance and kept offline, or be left with a service that monitors the account. Keys disabled by EIP-7851 are rejected, as they have no authority over the account anymore.
+
+### One slot in a system contract
+
+Everything enforcement needs is in one slot, whose key follows from the address. Accounts that did not opt in cost one read, limited accounts one more write. Storing a flag in the account itself would avoid the read, but changes the account encoding, which affects state sync and proofs.
+
+The fixed location also matters for transaction pools. Validity depends on one slot, or two while a change is scheduled. Only the account itself can lower its allowance, except for a declaration by signature, which happens at most once. No code is executed for the check. This makes it a check similar to that of the balance, also for [EIP-8141](./eip-8141.md) frame transactions, where it would apply to the payer. The reference implementation does not cover frame transactions.
+
+### Independence from signature schemes
+
+Limits, the compromised state and sweeps depend on addresses only, not on how an account authorizes transactions. They need no change for post-quantum schemes, including those that EIP-8141 introduces. The one exception is `declareCompromisedBySig`, which verifies secp256k1 signatures. With EIP-8141, an account using another scheme can call `declareCompromised` in a frame of its own while another account pays the fee. This replaces the relayed signature, but not a declaration signed in advance.
+
+### Use by tokens
+
+Tokens cannot be protected by the protocol, but can consult `isCompromised` and `saviorOf`. Users then register once instead of per token. A token still has to enforce its own limit.
+
+### Cost
+
+This proposal builds on the gas rules of the Glamsterdam upgrade. Since EIP-2780, the cost of a transfer depends on its value and recipient, so there is no single base cost. An account that did not opt in pays the same as without this proposal in every case, and a limited sender pays `LIMITED_SENDER_GAS` on top. Gas used in the reference implementation:
+
+| Operation                                    | Without this EIP | Not opted in | Limited |
+| -------------------------------------------- | ---------------- | ------------ | ------- |
+| Transaction to itself                        | 12000            | 12000        | 24100   |
+| Transaction without value                    | 15000            | 15000        | 27100   |
+| Transfer to an existing account              | 21000            | 21000        | 33100   |
+| Transfer to a delegated account              | 24000            | 24000        | 36100   |
+| Transfer to a new account                    | 204600           | 204600       | 216700  |
+| Example of a transfer by a delegated account | 30610            | 30610        | 42710   |
+
+Registering a savior costs about 129000 gas, setting the first limit 130000, a declaration up to 151000, and a sweep 48000. Most of the first three is state creation.
+
+The work for clients was measured with a block of 1500 transfers from different senders. This is the worst case for the added read, as each transfer needs another one. Times are the median of three runs including the state root, without signature recovery, on an Apple M3 Pro with 51500 accounts on disk.
+
+|                                    | Without this EIP | Not opted in | Limited |
+| ---------------------------------- | ----- | ------------ | ------- |
+| Sequential execution, per transfer | 10.8 µs | 12.3 µs (+14%) | 20.1 µs |
+| Parallel execution, per transfer   | 7.2 µs  | 9.0 µs (7.4 to 9.6) | 12.6 µs |
+| Block access list, per transfer    | 69 bytes | 102 bytes   | 142 bytes |
+
+The state is small enough to be cached. The added read will cost more on mainnet, where measurements are still needed.
+
+### No charge for accounts that did not opt in
+
+The read happens for them as well, so leaving it out of the gas cost has to be safe. It is, because it always comes with an operation that is expensive already. The worst case for calls is a transaction that makes many contracts send ETH once each. This costs 12161 gas per contract and causes three reads from the state: the account, its code and the header. That is about 4000 gas per read, while a block of cold `SLOAD`s causes one per 2100 gas. A transaction costs at least 12000 gas, which also leaves more than 2100 for each account and slot it reads. The added read therefore does not raise the worst case of a block. It also stays within the size limit of block access lists, which allows one item per 2000 gas.
+
+In a benchmark of this case with 1000 contracts, the difference in execution time was within the noise of the measurement. The block access list grew from 32 to 65 bytes per call.
+
+Charging would make most ETH sent by contracts 2100 gas more expensive for users who gain nothing from it. It would also raise the intrinsic gas of every transaction, for which wallets commonly use fixed values.
+
+## Backwards Compatibility
+
+This change requires a hard fork. Accounts that do not opt in keep their gas costs. Block access lists contain one more storage key for each transaction sender and each account sending ETH.
+
+A contract holding ETH for others can opt in as well. Its transfers can then fail although its balance is sufficient. Contracts already have to handle failing transfers.
+
+## Test Cases
+
+For `account = 0x1111111111111111111111111111111111111111`, the header key is `0x1111111111111111111111111111111111111111000000000000000000000000`. With a limit of 1 ETH per 86400 seconds set at timestamp 1800000000:
+
+| Action                        | Result  | Header |
+| ----------------------------- | ------- | ------ |
+| limit set                     |         | `0x0100015180006b49d2000000000de0b6b3a76400000000000000000000000000` |
+| debit 0.6 ETH at 1800000000   | `True`  | `0x0100015180006b49d2000000000de0b6b3a76400000000000853a0d2313c0000` |
+| debit 0.6 ETH at 1800000000   | `False` | unchanged |
+| debit 0.6 ETH at 1800021600   | `True`  | `0x0100015180006b4a26600000000de0b6b3a76400000000000d2f13f7789f0000` |
+
+The digest of `DeclareCompromised` for this account on chain 1 is `0x03f8c1481df215c1bc165379df808bf5569b495eb7075b261f4183f7df7c19a7`.
+
+## Reference Implementation
+
+A prototype exists as a modification of go-ethereum v1.17.12. It is activated on top of the Bogota fork rules, which include those of Glamsterdam. It does not cover EIP-8141.
+
+### Devnet
+
+Two accounts with 100 ETH each delegate to the same wallet, whose policy allows 1 ETH per day. One of them also has a protocol limit of 1 ETH per day. A thief with both keys overpays a fee, replaces the delegation, and sends out what it can.
+
+|                                          | Wallet policy only | With protocol limit |
+| ---------------------------------------- | ------------------ | ------------------- |
+| 5 ETH through the wallet                 | refused            | refused             |
+| Transaction with a maximum fee of 10 ETH | included           | invalid             |
+| ETH lost within a minute                 | 98.99              | 0.99                |
+| ETH recovered by the savior              | none               | 99.01               |
+
+### Tests
+
+The tests cover each outflow, each state transition, and the equivalence of sequential and parallel block execution. In 60 randomized runs, a thief holding the key took at most 99.8% of the bound given above.
+
+### Formal model
+
+The accounting and the state transitions of the system contract were modelled, and the Z3 solver proves by induction, for all values and any number of steps, that:
+
+- A thief using every function for up to 14 days takes at most `limit + limit * t / period`, fees included, provided that no weakening scheduled earlier takes effect in that time.
+- The thief cannot replace the savior in that time, provided that no replacement was scheduled earlier.
+- A limited account always has an active savior, and can always be declared compromised.
+- Once an account is compromised, no debit succeeds, nothing lifts the state, and only its savior can sweep.
+- Accounts that did not opt in are never refused a transfer by the limit.
+
+The proofs are about the model and not the code. Both agree on the result and all four storage slots for 16000 randomized transactions. The model does not cover gas, reverts of call frames, or whether every opcode performs the debit, which is left to the tests.
+
+## Security Considerations
+
+### What a thief can still do
+
+- Take the available allowance at once and the restored amount from then on, until somebody declares the account compromised. After 14 days without a reaction, the thief can remove the limit or replace the savior. Opting in without monitoring the events only delays the loss.
+- Declare the account compromised, or set the limit to zero. This disables the account for good, but the funds go to the savior and not to the thief.
+- Take all assets that do not consult the system contract, such as existing tokens. The thief also keeps any other authority of the account.
+
+### The savior
+
+Losing access to the savior turns a declaration into a permanent loss, and a thief can make the declaration. The savior SHOULD be a multisig or a contract with its own recovery, and SHOULD be tested before relying on it.
+
+A savior who also holds a signed declaration can take all funds at any time. Wallets SHOULD NOT give the declaration to the savior. The signature has no expiry and cannot be revoked.
+
+### Quantum computers
+
+An attacker able to derive secp256k1 keys from public keys is a thief in the sense above, and is bound by the limit in the same way. However, the attacker can also declare the account compromised, and take everything at once if the savior's key can be derived as well. The savior SHOULD therefore be a contract verifying a post-quantum signature, or at least an address whose public key was never revealed. Sending the sweep reveals it, so such an address SHOULD move all funds in a single transaction.
+
+A limit buys time and does not replace the migration to a post-quantum scheme.
+
+### Limits that are too low
+
+An account whose limit does not cover the maximum fee cannot send transactions, and raising the limit takes one. Wallets SHOULD warn about limits that would not cover fees at times of high demand. A delegated account can still schedule the change with a sponsored transaction.
+
+### Exhaustion by others
+
+If others can make an account send ETH, as with most contracts, they can use up its allowance and block everyone else until it is restored. Vaults, pools, bridges and other contracts holding ETH for several users therefore SHOULD NOT opt in by default.
+
+If such a contract opts in anyway, its limit SHOULD be well above the outflow expected at its busiest, so that it only stops an unusual drain. Raising a limit that turns out too low takes `CHANGE_DELAY`. The savior also matters more here: once the contract is declared compromised, all withdrawals stop and the savior can move the funds of every user.
+
+### Transaction pools
+
+A limited sender can invalidate its own pooled transactions by spending the allowance. This is already possible with the balance, and the same per-sender bounds on pooled transactions apply. A block builder skips the transactions that became invalid.
+
+### Contracts with several users of one key
+
+Any code that can make an account call arbitrary targets, such as a wallet with session keys, can also call the system contract in its name. Wallets SHOULD exclude `ACCOUNT_SECURITY_ADDRESS` from what such keys may call.
+
+## Copyright
+
+Copyright and related rights waived via [CC0](../LICENSE.md).

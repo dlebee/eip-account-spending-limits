@@ -1,0 +1,5 @@
+demo/out/
+demo/cache/
+formal/smt/
+formal/traces.json
+__pycache__/

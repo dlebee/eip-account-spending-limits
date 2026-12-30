@@ -1,0 +1,35 @@
+# Formal verification of account spending limits
+
+| File | Purpose |
+| --- | --- |
+| `model.py` | The accounting and system contract rules, written once, for both proofs and replay |
+| `prove.py` | 55 properties, proven with Z3 (4.13.0). Results in `proofs.txt`, queries are written to `smt/` |
+| `prove.py --mutants` | 11 deliberate defects, each of which must break a proof. Results in `mutants.txt` |
+| `replay.py` | Compares the model with transactions recorded from geth. Results in `replay.txt` |
+
+## Main theorem
+
+Take any limited account and a thief who may call every function with any arguments, in any order, any number of times.
+Let `t` be the seconds since the start, at most 14 days, with no earlier scheduled weakening taking effect in between. Then:
+
+    stolen <= limit + limit * t / period        (fees included, refunds deducted)
+
+Proven by induction: the invariant holds at the start (`init/thief`), every operation keeps it (`thief/*`), and it implies
+the bound (`thief/conclusion`). There is no bound on values or on the number of steps.
+
+## What this does not prove
+
+- **The Go code itself.** The proofs are about the model. The link is the replay: the same functions, run on numbers, match geth's
+  result and all four storage slots on 16,000 randomized transactions. That is strong evidence, not a proof.
+- **That every outflow is checked.** The places where geth lowers a balance were listed by hand and are covered by tests.
+- Gas costs, reverts of call frames, signature checks, block access lists, and the transaction pool.
+- Balances: a transfer can also fail because the account is empty.
+- Dates after the year 36,000 (timestamps are stored in 40 bits).
+- Z3 itself is trusted. The queries are standard SMT-LIB, so another solver can check them.
+
+## Run
+
+    python3 prove.py
+    python3 prove.py --mutants
+    (cd ../../go-ethereum && ACCOUNT_LIMITS_TRACE=$OLDPWD/traces.json go test ./core -run '^TestLimitTraces$' -count=1)
+    python3 replay.py traces.json
