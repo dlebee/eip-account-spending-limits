@@ -2,7 +2,7 @@
 title: Protocol-Enforced Account Spending Limits
 description: Opt-in limits on the ETH leaving an account, with a recovery address that takes over once the account is declared compromised
 author: David Lebee (@dlebee)
-discussions-to: https://ethereum-magicians.org/t/TODO
+discussions-to: https://ethereum-magicians.org/t/protocol-enforced-account-spending-limits/31046
 status: Draft
 type: Standards Track
 category: Core
