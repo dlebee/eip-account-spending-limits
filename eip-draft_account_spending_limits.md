@@ -12,7 +12,7 @@ requires: 712, 1559, 2780, 2929, 4844, 7702, 7708, 7928, 8037, 8038
 
 ## Abstract
 
-An account can opt in to a limit on how much ETH may leave it over time. The protocol enforces the limit wherever a balance decreases: transaction value, `CALL`, `CREATE`, `CREATE2`, `SELFDESTRUCT` and transaction fees. The limit is a token bucket held in one storage slot of a system contract. Tightening a limit is immediate, loosening it takes 14 days. An account can be declared compromised, which irreversibly stops every ordinary outflow and lets a recovery address registered in advance, the savior, move the remaining funds. Accounts that do not opt in keep their current behavior.
+An account can opt in to a limit on how much ETH may leave it over time. The protocol enforces the limit wherever a balance decreases: transaction value, `CALL`, `CREATE`, `CREATE2`, `SELFDESTRUCT` and transaction fees. The limit is a token bucket held in one storage slot of a system contract. Tightening a limit is immediate, loosening it takes 14 days. An account can be declared compromised, which irreversibly stops every ordinary outflow and lets a recovery address registered in advance, the savior, move the remaining funds. The declaration can come from the account or from a guardian registered in advance, so that a thief who replaces the key cannot prevent it. Accounts that do not opt in keep their current behavior.
 
 ## Motivation
 
@@ -50,6 +50,8 @@ The state is kept in the storage of `ACCOUNT_SECURITY_ADDRESS`. Field `f` of `ac
 | 1     | pending limit  | `has_limit: 8, period: 32, effective_at: 40, limit: 88, zero: 88`                    |
 | 2     | savior         | `zero: 96, savior: 160`                                                             |
 | 3     | pending savior | `present: 8, zero: 24, effective_at: 64, savior: 160`                                |
+| 4     | guardian       | `zero: 96, guardian: 160`                                                           |
+| 5     | pending guardian | `present: 8, zero: 24, effective_at: 64, guardian: 160`                            |
 
 The flags are `LIMITED = 1`, `COMPROMISED = 2` and `PENDING = 4`.
 
@@ -149,19 +151,24 @@ Every slot read or written by the rules above MUST be recorded in the block acce
 interface IAccountSecurity {
     event SpendingLimitSet(address indexed account, uint256 limit, uint64 period, uint256 effectiveAt);
     event CompromisedSaviorSet(address indexed account, address indexed savior, uint256 effectiveAt);
+    event GuardianSet(address indexed account, address indexed guardian, uint256 effectiveAt);
     event Compromised(address indexed account, address indexed savior);
     event SaviorSweep(address indexed account, address indexed destination, uint256 amount);
 
     function setSpendingLimit(uint256 limit, uint64 period) external;
     function removeSpendingLimit() external;
     function setCompromisedSavior(address savior) external;
+    function setGuardian(address guardian) external;
     function declareCompromised() external;
+    function declareCompromisedFor(address account) external;
     function declareCompromisedBySig(address account, uint8 v, bytes32 r, bytes32 s) external;
     function saviorSweep(address account, address destination, uint256 amount) external returns (uint256);
 
     function isCompromised(address account) external view returns (bool);
     function saviorOf(address account) external view returns (address);
     function pendingSaviorOf(address account) external view returns (bool scheduled, address savior, uint256 effectiveAt);
+    function guardianOf(address account) external view returns (address);
+    function pendingGuardianOf(address account) external view returns (bool scheduled, address guardian, uint256 effectiveAt);
     function spendingLimitOf(address account) external view returns (bool limited, uint256 limit, uint64 period, uint256 available);
     function pendingLimitOf(address account) external view returns (bool scheduled, uint256 limit, uint64 period, uint256 effectiveAt);
 }
@@ -171,7 +178,7 @@ Below, `account` is `msg.sender` unless it is a parameter. A failed condition re
 
 **`setSpendingLimit`** requires `limit < 2**88`, `0 < period < 2**32`, and that the account is not compromised.
 
-- If the account has no limit, it MUST have an active savior and no scheduled removal of it. The limit applies immediately.
+- If the account has no limit, it MUST have an active savior and an active guardian, and no scheduled removal of either. The limit applies immediately.
 - If the account has a limit and `limit <= old.limit` and `limit * old.period <= old.limit * period`, the new limit applies immediately and `PENDING` is cleared. Repeating the current limit thereby cancels a scheduled change.
 - Otherwise the change is scheduled for `now + CHANGE_DELAY`, replacing any change scheduled before.
 
@@ -179,15 +186,19 @@ Below, `account` is `msg.sender` unless it is a parameter. A failed condition re
 
 **`setCompromisedSavior`** requires that the account is not compromised and that `savior` is not the account itself. It rejects the zero address while a limit is set. Naming the active savior cancels a scheduled change. Any other address, including the first one and zero for a removal, is scheduled for `now + CHANGE_DELAY`, replacing any change scheduled before.
 
+**`setGuardian`** follows the same rules as `setCompromisedSavior`, for the guardian. The guardian MAY be the same address as the savior.
+
 **`declareCompromised`** requires an active savior and an account that is not yet compromised. It sets `COMPROMISED`, and discards scheduled changes that are not yet effective. There is no way back.
 
-**`declareCompromisedBySig`** does the same for the signer of an [EIP-712](./eip-712.md) message `DeclareCompromised(address account)` in the domain `(name: "AccountSecurity", version: "1", chainId, verifyingContract: ACCOUNT_SECURITY_ADDRESS)`. `v` MUST be 27 or 28, and `s` MUST NOT exceed half the curve order. It fails if the account has code that is not an EIP-7702 delegation.
+**`declareCompromisedFor`** does the same for `account`, and requires that `msg.sender` is its active guardian.
+
+**`declareCompromisedBySig`** does the same for `account`, with a signature of the [EIP-712](./eip-712.md) message `DeclareCompromised(address account)` in the domain `(name: "AccountSecurity", version: "1", chainId, verifyingContract: ACCOUNT_SECURITY_ADDRESS)`. The signature is valid if the `ECRECOVER` precompile, called with the digest of the message, `v`, `r` and `s` at this point of the transaction, returns `account`. `s` MUST NOT exceed half the curve order. The call fails if the account has code that is not an EIP-7702 delegation.
 
 **`saviorSweep`** requires that `account` is compromised, `msg.sender` is its savior, and `destination` is another account. It moves `amount`, or the whole balance for `2**256 - 1`, without executing code at `destination`. The limit does not apply. The transfer log of [EIP-7708](./eip-7708.md) is emitted.
 
-A scheduled savior becomes active at its `effective_at` without a further transaction.
+A scheduled savior or guardian becomes active at its `effective_at` without a further transaction.
 
-Storage is metered like `SLOAD` and `SSTORE` under [EIP-8037](./eip-8037.md) and EIP-8038, but without refunds. Logs cost the same as the `LOG` opcodes. A signature costs 3000 gas, plus the access to the account. A sweep is charged an account access and `ACCOUNT_WRITE` for both accounts, and the state gas of a new account if `destination` is empty.
+Storage is metered like `SLOAD` and `SSTORE` under [EIP-8037](./eip-8037.md) and EIP-8038, but without refunds. Logs cost the same as the `LOG` opcodes. A signature costs what the `ECRECOVER` precompile charges for the same input, plus the access to the account. A sweep is charged an account access and `ACCOUNT_WRITE` for both accounts, and the state gas of a new account if `destination` is empty.
 
 ### Transaction pools
 
@@ -221,7 +232,7 @@ A true rolling window needs a record of every transfer. A token bucket needs one
 
 ### Loosening is delayed, tightening is not
 
-A thief with the key can call every function the owner can. All that helps the thief takes 14 days and emits an event, and all that helps the owner is immediate. If the owner reacts within that time, changes scheduled by the thief never take effect.
+A thief with the key can call every function the owner can. All that helps the thief takes 14 days and emits an event, and all that helps the owner is immediate. If the owner or the guardian reacts within that time, changes scheduled by the thief never take effect.
 
 A new limit counts as tighter only if both the amount and the rate are no higher. Comparing the amount alone would let a thief shorten the period.
 
@@ -229,19 +240,31 @@ A new limit counts as tighter only if both the amount and the rate are no higher
 
 Tightening at once has a downside: a thief can set a limit of zero, after which the account cannot pay for any transaction. Without a savior that would hold the funds hostage. Since a limited account always has a savior, they can be recovered. For the same reason, an account without a savior cannot be declared compromised.
 
+### A guardian for the declaration
+
+The time that the delay buys is worth nothing if nobody is able to use it. A thief can take that ability away from the owner at once: with EIP-7851 by disabling the key, and with [EIP-8585](./eip-8585.md) by replacing it. Neither the owner's transactions nor the owner's signatures count from then on. Without a guardian, the thief then only has to wait for `CHANGE_DELAY`.
+
+The guardian is an address registered in advance, and replacing it takes `CHANGE_DELAY` as well. Whatever a thief does to the key, the guardian can still make the declaration in that time. Since only an address is compared, this works for every signature scheme and for contracts. A limit requires a guardian for the same reason that it requires a savior.
+
+The guardian can only declare. It cannot move funds, change limits or name a savior. Letting the savior declare would need no further slot, but would allow every savior to take all funds at any time. Owners who accept that can name the same address for both.
+
 ### Declaration by signature
 
-A thief can keep the allowance at zero just by spending it, so the owner may be unable to pay for `declareCompromised`. A signature can be relayed by anyone. It can also be made in advance and kept offline, or be left with a service that monitors the account. Keys disabled by EIP-7851 are rejected, as they have no authority over the account anymore.
+A thief can keep the allowance at zero just by spending it, so the owner may be unable to pay for `declareCompromised`. A signature can be relayed by anyone. It can also be made in advance and kept offline, or be left with a service that monitors the account.
+
+Only the current key of the account should count. Keys disabled by EIP-7851 are rejected because of the code of the account. EIP-8585 replaces a key without changing the code, but makes `ECRECOVER` refuse the replaced key and accept a proof under the current one. Defining validity by `ECRECOVER` follows both rules, and those of later proposals, without naming them here. An owner who has replaced a leaked key is then safe from declarations made with it. Until such a proposal is active, nothing changes for secp256k1 signatures.
+
+Replacing the key therefore also cancels a declaration signed in advance. A thief can use this against the owner, so a signed declaration does not replace the guardian.
 
 ### One slot in a system contract
 
 Everything enforcement needs is in one slot, whose key follows from the address. Accounts that did not opt in cost one read, limited accounts one more write. Storing a flag in the account itself would avoid the read, but changes the account encoding, which affects state sync and proofs.
 
-The fixed location also matters for transaction pools. Validity depends on one slot, or two while a change is scheduled. Only the account itself can lower its allowance, except for a declaration by signature, which happens at most once. No code is executed for the check. This makes it a check similar to that of the balance, also for [EIP-8141](./eip-8141.md) frame transactions, where it would apply to the payer. The reference implementation does not cover frame transactions.
+The fixed location also matters for transaction pools. Validity depends on one slot, or two while a change is scheduled. Only the account itself can lower its allowance, except for a declaration by its guardian or by signature, which happens at most once. No code is executed for the check. This makes it a check similar to that of the balance, also for [EIP-8141](./eip-8141.md) frame transactions, where it would apply to the payer. The reference implementation does not cover frame transactions.
 
 ### Independence from signature schemes
 
-Limits, the compromised state and sweeps depend on addresses only, not on how an account authorizes transactions. They need no change for post-quantum schemes, including those that EIP-8141 introduces. The one exception is `declareCompromisedBySig`, which verifies secp256k1 signatures. With EIP-8141, an account using another scheme can call `declareCompromised` in a frame of its own while another account pays the fee. This replaces the relayed signature, but not a declaration signed in advance.
+Limits, the compromised state and sweeps depend on addresses only, not on how an account authorizes transactions. They need no change for post-quantum schemes, including those that EIP-8141 introduces. The guardian is compared by address too. `declareCompromisedBySig` supports the schemes that `ECRECOVER` supports. With EIP-8585, this includes post-quantum keys, and a proof can be made in advance. With EIP-8141, an account can also call `declareCompromised` in a frame of its own while another account pays the fee.
 
 ### Use by tokens
 
@@ -260,7 +283,7 @@ This proposal builds on the gas rules of the Glamsterdam upgrade. Since EIP-2780
 | Transfer to a new account                    | 204600           | 204600       | 216700  |
 | Example of a transfer by a delegated account | 30610            | 30610        | 42710   |
 
-Registering a savior costs about 129000 gas, setting the first limit 130000, a declaration up to 151000, and a sweep 48000. Most of the first three is state creation.
+Registering a savior costs about 129000 gas, setting the first limit 130000, a declaration up to 151000, and a sweep 48000. Most of the first three is state creation. The cost of registering a guardian was not measured. It should be close to that of a savior, as it writes the same two slots.
 
 The work for clients was measured with a block of 1500 transfers from different senders. This is the worst case for the added read, as each transfer needs another one. Times are the median of three runs including the state root, without signature recovery, on an Apple M3 Pro with 51500 accounts on disk.
 
@@ -301,7 +324,7 @@ The digest of `DeclareCompromised` for this account on chain 1 is `0x03f8c1481df
 
 ## Reference Implementation
 
-A prototype exists as a modification of go-ethereum v1.17.12. It is activated on top of the Bogota fork rules, which include those of Glamsterdam. It does not cover EIP-8141.
+A prototype exists as a modification of go-ethereum v1.17.12. It is activated on top of the Bogota fork rules, which include those of Glamsterdam. It does not cover EIP-8141. It implements neither the guardian nor the validity rule of `declareCompromisedBySig` given above.
 
 ### Devnet
 
@@ -328,13 +351,15 @@ The accounting and the state transitions of the system contract were modelled, a
 - Once an account is compromised, no debit succeeds, nothing lifts the state, and only its savior can sweep.
 - Accounts that did not opt in are never refused a transfer by the limit.
 
+The model does not cover the guardian. It also assumes that a declaration can be made, without covering who is still able to make it.
+
 The proofs are about the model and not the code. Both agree on the result and all four storage slots for 16000 randomized transactions. The model does not cover gas, reverts of call frames, or whether every opcode performs the debit, which is left to the tests.
 
 ## Security Considerations
 
 ### What a thief can still do
 
-- Take the available allowance at once and the restored amount from then on, until somebody declares the account compromised. After 14 days without a reaction, the thief can remove the limit or replace the savior. Opting in without monitoring the events only delays the loss.
+- Take the available allowance at once and the restored amount from then on, until somebody declares the account compromised. After disabling or replacing the key, only the guardian can. After 14 days without a reaction, the thief can remove the limit or replace the savior. Opting in without monitoring the events only delays the loss.
 - Declare the account compromised, or set the limit to zero. This disables the account for good, but the funds go to the savior and not to the thief.
 - Take all assets that do not consult the system contract, such as existing tokens. The thief also keeps any other authority of the account.
 
@@ -342,11 +367,15 @@ The proofs are about the model and not the code. Both agree on the result and al
 
 Losing access to the savior turns a declaration into a permanent loss, and a thief can make the declaration. The savior SHOULD be a multisig or a contract with its own recovery, and SHOULD be tested before relying on it.
 
-A savior who also holds a signed declaration can take all funds at any time. Wallets SHOULD NOT give the declaration to the savior. The signature has no expiry and cannot be revoked.
+A savior who also is the guardian, or holds a signed declaration, can take all funds at any time. Wallets SHOULD NOT give the declaration to the savior. The signature has no expiry. Replacing the key cancels it where `ECRECOVER` then refuses the old key, and nothing else does.
+
+### The guardian
+
+A guardian can disable the account for good at any time, after which the funds go to the savior. Together, the guardian and the savior can take everything. The guardian SHOULD be independent of both the key of the account and the savior, and SHOULD monitor the events of the account. It has to act before a change scheduled by a thief takes effect. A guardian that is lost or does not react leaves the account without protection once the thief has replaced the key.
 
 ### Quantum computers
 
-An attacker able to derive secp256k1 keys from public keys is a thief in the sense above, and is bound by the limit in the same way. However, the attacker can also declare the account compromised, and take everything at once if the savior's key can be derived as well. The savior SHOULD therefore be a contract verifying a post-quantum signature, or at least an address whose public key was never revealed. Sending the sweep reveals it, so such an address SHOULD move all funds in a single transaction.
+An attacker able to derive secp256k1 keys from public keys is a thief in the sense above, and is bound by the limit in the same way. However, the attacker can also declare the account compromised, and take everything at once if the savior's key can be derived as well. After a move to another key with EIP-8585, the old key can no longer be used for a declaration. The key of a guardian needs the same care as that of the account. The savior SHOULD therefore be a contract verifying a post-quantum signature, or at least an address whose public key was never revealed. Sending the sweep reveals it, so such an address SHOULD move all funds in a single transaction.
 
 A limit buys time and does not replace the migration to a post-quantum scheme.
 
