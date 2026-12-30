@@ -186,7 +186,7 @@ Below, `account` is `msg.sender` unless it is a parameter. A failed condition re
 
 **`setCompromisedSavior`** requires that the account is not compromised and that `savior` is not the account itself. It rejects the zero address while a limit is set. Naming the active savior cancels a scheduled change. Any other address, including the first one and zero for a removal, is scheduled for `now + CHANGE_DELAY`, replacing any change scheduled before.
 
-If the account has neither an active savior nor a scheduled one, its code MUST be empty or an EIP-7702 delegation. With EIP-8141, `0xef0101 || DEFAULT_ACCOUNT` is accepted too. A contract can therefore only opt in while it is being created.
+If the account has neither an active savior nor a scheduled one, its code MUST be empty or an EIP-7702 delegation. With [EIP-8141](./eip-8141.md), `0xef0101 || DEFAULT_ACCOUNT` is accepted too. A contract can therefore only opt in while it is being created.
 
 **`setGuardian`** follows the same rules as `setCompromisedSavior`, for the guardian, including the condition on the code. The guardian MAY be the same address as the savior.
 
@@ -272,7 +272,7 @@ Replacing the key therefore also cancels a declaration signed in advance. A thie
 
 Everything enforcement needs is in one slot, whose key follows from the address. Accounts that did not opt in cost one read, limited accounts one more write. Storing a flag in the account itself would avoid the read, but changes the account encoding, which affects state sync and proofs.
 
-The fixed location also matters for transaction pools. Validity depends on one slot, or two while a change is scheduled. Only the account itself can lower its allowance, by spending or with a change that it scheduled, except for a declaration by its guardian or by signature, which happens at most once. A payer shared by many EIP-8141 senders would need a bound of its own, as one declaration invalidates all their transactions. No code is executed for the check. This makes it a check similar to that of the balance, also for [EIP-8141](./eip-8141.md) frame transactions, where it would apply to the payer. The reference implementation does not cover frame transactions.
+The fixed location also matters for transaction pools. Validity depends on one slot, or two while a change is scheduled. Only the account itself can lower its allowance, by spending or with a change that it scheduled, except for a declaration by its guardian or by signature, which happens at most once. A payer shared by many senders of [EIP-8141](./eip-8141.md) transactions would need a bound of its own, as one declaration invalidates all their transactions. No code is executed for the check. This makes it a check similar to that of the balance, also for [EIP-8141](./eip-8141.md) frame transactions, where it would apply to the payer. The reference implementation does not cover frame transactions.
 
 ### Independence from signature schemes
 
