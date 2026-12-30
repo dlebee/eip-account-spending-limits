@@ -1,7 +1,8 @@
 # Audit of version B
 
 **This is an AI audit, not a review by a human security expert, and it does not replace one.** Each auditor is a fresh Claude agent
-that did not write the code. The findings were checked by reproducing them, then fixed by the same AI session that wrote version B.
+that did not write the code. Findings in the code were reproduced with a test before fixing them, findings in the text were checked by reading. The same AI
+session that wrote version B made the fixes.
 
 "Also in `main`" means that the published draft or its prototype has the same problem.
 
@@ -27,9 +28,36 @@ revert data are only defined by the reference implementation.
 The code agent found no way to exceed the limit, or to stop the guardian or savior in time. It also ran 400 random blocks, 4984
 transactions, one after another and in parallel. The results were identical.
 
+## Round 2
+
+Auditors: two new agents running Claude Mythos 5.2. One read the specification at `5b45f22`, one the code at
+[`c49054d`](https://github.com/dlebee/go-ethereum/commit/c49054d). Both formed their own view before reading the report of round 1.
+
+The code agent found nothing critical, high or medium. It could not exceed the limit, shorten the delay, stop the guardian or savior,
+opt in an account of somebody else, or make sequential and parallel execution differ.
+
+| # | Severity | Finding | Also in `main` | Status |
+| --- | --- | --- | --- | --- |
+| 8 | High | The fix of finding 1 did not cover delegated accounts. Wallet code that lets a session key make calls without value could opt the account in, and the holder of that key could take everything 14 days later | yes | Fixed: the first savior and guardian need a transaction that the account itself sends to the system contract |
+| 9 | High | The specification has no rules for the frame transactions of EIP-8141. Their fees and values would not be limited, and after a key replacement with EIP-8585 an account can only send such transactions | yes | Rules added to the text, untested, as geth has no frame transactions. The text forbids activation with EIP-8141 without them |
+| 10 | Medium | A savior who also is the guardian has a standing authority over all ETH of the account, which a phishing site could obtain. The text did not say so | yes | Text: new section in the security considerations |
+| 11 | Medium | Whether a contract opted in is not visible in its code, and the records outlast a contract destroyed in the transaction that created it | yes | Open, documented in the security considerations |
+| 12 | Medium | Details that every client has to implement identically were missing: when the header is read, how "already changed" is decided, which keys and addresses become warm, the calldata floor | yes | Mostly fixed in the text. The order of storage accesses inside the system contract is still only defined by the reference implementation |
+| 13 | Medium | A guardian can invalidate the pooled transactions of another account, and prepare many such accounts in advance | no | Text: nodes may hold fewer transactions for accounts with a savior |
+| 14 | Low | Calls appear to succeed on a chain that activated the limits without deploying the system contract | yes | Fixed: they revert |
+| 15 | Low | The blob pool kept transactions that a scheduled change of a limit made invalid | yes | Fixed |
+| 16 | Low | The legacy pool checked fees together when accepting a transaction, but one by one after a new block | no | Fixed |
+| 17 | Low | A contract created in the same transaction can burn its balance without a debit | yes | Text: stated as an exception |
+| 18 | Low | With EIP-8141, anyone could opt in its `ENTRY_POINT` address | no | Fixed by the rule of finding 8 |
+| 19 | Low | The warning about other chains did not cover the guardian. The savior cannot be changed after a declaration | yes | Text |
+| 20 | Info | One error value stands for two different failures, and has no code for tracers. A check near the gas cap of a transaction has the wrong error label | yes | Open. No effect was found |
+
+The table summarises 14 findings of the specification agent and 7 of the code agent.
+
 ## Known limits of the fixes
 
 - Existing contract wallets, and accounts that already disabled their key, can no longer opt in.
+- The first savior and guardian cannot be registered with a sponsored transaction.
 - A contract that opts in when created and also makes calls chosen by its users is still exposed.
 - The pools do not recheck the gas of transactions they accepted before the sender set its first limit.
 - Without a block access list, the blob pool notices a lower allowance only after the sender's next transaction. It always
@@ -37,5 +65,5 @@ transactions, one after another and in parallel. The results were identical.
 
 ## Not covered
 
-- EIP-8585 and EIP-8141, which geth does not implement
+- EIP-8585 and EIP-8141, which geth does not implement. The rules for frame transactions were not checked by any test or auditor
 - Activating the change on an existing database, snap sync, and the cost of the additional reads at the size of mainnet

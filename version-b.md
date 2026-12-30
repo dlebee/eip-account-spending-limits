@@ -19,14 +19,18 @@ The second problem exists in the draft on `main` with EIP-7851 alone. A test aga
 
 Fixing only the first problem would open the second one for EIP-8585 too: today the old key of the owner still counts there.
 
-## A third problem, found by an audit
+## Two more problems, found by an audit
 
 **3. A stranger can opt in contracts that make calls chosen by their users.** The bridges of rollups are an example. The stranger makes
 the contract name them as its savior, waits 14 days, makes it declare itself compromised, and takes all its ETH. The draft on `main`
 has this problem too. A test with a small contract of this kind confirms it.
 
-In version B, a contract can only opt in while it is being created. An account with a key can still do so at any time. The drawback
-is that existing contract wallets cannot use the feature.
+In version B, a contract can only opt in while it is being created. An account with a key opts in with a transaction that it sends
+to the system contract itself. A call made by its wallet code is not enough, as a session key could make that call. The drawbacks are
+that existing contract wallets cannot use the feature, and that the first registration cannot be sponsored.
+
+**4. Frame transactions are not covered.** The draft has no rules for the transactions of EIP-8141, so their fees and values would
+not be limited. Version B adds rules to the text. They are untested, as geth does not have these transactions.
 
 All findings are listed in [`formal/AUDIT.md`](./formal/AUDIT.md). It is an AI audit, and does not replace a human one.
 
