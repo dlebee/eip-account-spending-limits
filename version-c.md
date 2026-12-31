@@ -38,4 +38,8 @@ Neither helps once a thief has disabled or replaced the key. The signature did n
 ## Status
 
 The prototype implements version C on the [`version-c` branch of the geth fork](https://github.com/dlebee/go-ethereum/compare/version-b...version-c).
-All tests, the proofs and the demo were run again. No auditor has checked this change, which only removes code.
+All tests, the proofs and the demo were run again.
+
+An AI audit of version C is in [`formal/AUDIT.md`](./formal/AUDIT.md), as round 3. It led to one more change: an account with a key
+names and replaces its savior and guardian only with a transaction of its own, never through its wallet code. This is not a human
+audit, and the last fix was not audited again.

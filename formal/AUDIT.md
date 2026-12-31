@@ -1,4 +1,4 @@
-# Audit of version B
+# Audit of versions B and C
 
 **This is an AI audit, not a review by a human security expert, and it does not replace one.** Each auditor is a fresh Claude agent
 that did not write the code. Findings in the code were reproduced with a test before fixing them, findings in the text were checked by reading. The same AI
@@ -54,17 +54,31 @@ opt in an account of somebody else, or make sequential and parallel execution di
 
 The table summarises 14 findings of the specification agent and 7 of the code agent.
 
-## After round 2
+## Round 3, version C
 
-Following [a review on the forum](https://ethereum-magicians.org/t/protocol-enforced-account-spending-limits/31046/4),
-`declareCompromisedBySig` was removed. This change was made after both rounds and no auditor has checked it. It only removes code: the
-function, its message digest and its use of `ECRECOVER`. Finding 7 and the part of finding 10 about a signature without expiry no
-longer apply.
+Following [a review on the forum](https://ethereum-magicians.org/t/protocol-enforced-account-spending-limits/31046/4), version C
+removes `declareCompromisedBySig`. Finding 7 and the part of finding 10 about a signature without expiry no longer apply.
+
+Auditor: one new agent running Claude Mythos 5.2, on the code at [`bdf5f56`](https://github.com/dlebee/go-ethereum/commit/bdf5f56) and
+the specification at `c86510c`. It checked what changed since round 2. It found nothing critical or high, nothing left over from the
+removed function, and no way around the rule of finding 8 for the first registration.
+
+| # | Severity | Finding | Also in `main` | Status |
+| --- | --- | --- | --- | --- |
+| 21 | Medium | The rule of finding 8 only covered the first savior and guardian. Once an account had named a savior, wallet code acting for a session key could replace it, also before it became active, and take everything 14 days later | yes | Fixed: an account with a key changes its savior and guardian only by its own transaction. Its code can still declare it compromised or set a limit of zero, which the text now says, and wallets must keep session keys away from the system contract |
+| 22 | Medium | The rules for frame transactions were incomplete: writes in a static frame, which existing rules still apply, the constructor path, and the gas of the debits | yes | Partly fixed in the text. The gas is still open, and the text says the rules are incomplete |
+| 23 | Low | Transactions arriving out of order were promoted past the cumulative fee check of finding 16 | no | Fixed |
+| 24 | Low | The blob pool rechecked every sender with a scheduled change at every block | no | Fixed: only when the change took effect since the last block |
+| 25 | Info | A constructor that runs calls chosen by whoever deploys the contract opts it in for them | yes | Text |
+| 26 | Info | Wording: which calls revert without the system contract, when the account access is charged, and the gas of a declaration by the guardian | no | Text |
+| 27 | Info | The pool drops transactions above the allowance instead of keeping them for later, although the allowance is restored | no | Open |
+
+The fix of finding 21 was made after this round, and no auditor has checked it.
 
 ## Known limits of the fixes
 
 - Existing contract wallets, and accounts that already disabled their key, can no longer opt in.
-- The first savior and guardian cannot be registered with a sponsored transaction.
+- An account with a key cannot name or replace its savior and guardian with a sponsored transaction.
 - A contract that opts in when created and also makes calls chosen by its users is still exposed.
 - The pools do not recheck the gas of transactions they accepted before the sender set its first limit.
 - Without a block access list, the blob pool notices a lower allowance only after the sender's next transaction. It always

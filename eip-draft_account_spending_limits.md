@@ -141,15 +141,16 @@ The slots charged for are added to `accessed_storage_keys`.
 
 ### Frame transactions
 
-If [EIP-8141](./eip-8141.md) is active, the following applies to frame transactions. The reference implementation does not include them, so these rules are untested.
+If [EIP-8141](./eip-8141.md) is active, the following applies to frame transactions. The reference implementation does not include them. These rules are untested and incomplete, and this proposal MUST NOT be activated together with EIP-8141 before they are complete. Without them, the fee of a frame transaction and the value of its frames would not be limited.
 
-- When `APPROVE` collects `max_cost` from the payer, `debit(payer, max_cost)` is evaluated. If it returns `False`, `APPROVE` fails as it does for an insufficient balance. `payer_refund` is recorded with `credit`.
-- When a frame transfers a non-zero `frame.value` to a target other than `tx.sender`, `debit(tx.sender, frame.value)` is evaluated. If it returns `False`, the frame reverts as it does for an insufficient balance.
-- Both are charged like a value transferring opcode of the debited account, as specified above.
-- A frame whose target is `ACCOUNT_SECURITY_ADDRESS` executes the interface natively. As the first registration of a savior or guardian, it is only accepted from a `SENDER` frame with this target, after a `VERIFY` frame whose target is `tx.sender` executed the default code. This is the condition of [EIP-8585](./eip-8585.md) for setting a key.
+- When `APPROVE` collects `max_cost` from the payer, `debit(payer, max_cost)` is evaluated as part of `APPROVE`, which may write the header slot of the payer although the frame is static. If it returns `False`, `APPROVE` reverts the frame as it does for an insufficient balance. The debit is reverted together with the collection. `payer_refund` is recorded with `credit`.
+- When a frame transfers a non-zero `frame.value` to a target other than `tx.sender`, `debit(tx.sender, frame.value)` is evaluated after the balance check. If it returns `False`, the frame reverts as it does for an insufficient balance.
+- The rules for transaction fees above do not apply to frame transactions. The header key of `tx.sender` is still added to `accessed_storage_keys`.
+- The first of the three conditions for naming a savior or a guardian is replaced: the call is accepted from a `SENDER` frame whose resolved target is `ACCOUNT_SECURITY_ADDRESS`, after a `VERIFY` frame whose resolved target is `tx.sender` executed the default code. This is the condition of [EIP-8585](./eip-8585.md) for setting a key. The other two conditions are unchanged. `ORIGIN` MUST NOT be used for this check, as it is the caller of the frame.
+- Such a frame executes the interface natively. Frames of other modes with this target revert.
 - Transaction pools check `tx.fees.max_fee` against what is available to the payer.
 
-Without these rules, the fee of a frame transaction and the value of its frames would not be limited. This proposal MUST NOT be activated together with EIP-8141 without them.
+Still to be specified: the gas charged for the two debits and the pool it is taken from, given that `APPROVE` has no execution cost of its own, and whether an account whose code is `0xef0101 || DEFAULT_ACCOUNT` may name its first savior this way.
 
 ### Block access lists
 
@@ -157,7 +158,7 @@ Every slot read or written by the rules above MUST be recorded in the block acce
 
 ### System contract
 
-`ACCOUNT_SECURITY_CODE` is deployed at `ACCOUNT_SECURITY_ADDRESS` before activation, with a transaction that has no known private key. From activation on, `CALL` and `STATICCALL` to the address, as well as transactions, execute the following interface natively. `DELEGATECALL`, `CALLCODE` and accounts delegating to the address execute the code, which halts. If the address has no code, every call to it reverts.
+`ACCOUNT_SECURITY_CODE` is deployed at `ACCOUNT_SECURITY_ADDRESS` before activation, with a transaction that has no known private key. From activation on, `CALL` and `STATICCALL` to the address, as well as transactions, execute the following interface natively. `DELEGATECALL`, `CALLCODE` and accounts delegating to the address execute the code, which halts. If the address has no code, `CALL`, `STATICCALL` and transactions to it revert.
 
 ```solidity
 interface IAccountSecurity {
@@ -197,14 +198,17 @@ Below, `account` is `msg.sender` unless it is a parameter. A failed condition re
 
 **`setCompromisedSavior`** requires that the account is not compromised and that `savior` is not the account itself. It rejects the zero address while a limit is set. Naming the active savior cancels a scheduled change. Any other address, including the first one and zero for a removal, is scheduled for `now + CHANGE_DELAY`, replacing any change scheduled before.
 
-If the account has neither an active savior nor a scheduled one, the call MUST be one of the following, and reverts otherwise:
+The call MUST be one of the following, and reverts otherwise:
 
 - the top-level call of a transaction whose sender is the account
-- a call by an account that was created in the current transaction and has no code yet, which is the case in its constructor. `WARM_ACCESS` is charged for this check.
+- a call by an account that was created in the current transaction, in the sense of [EIP-6780](./eip-6780.md), and has no code yet. This is the case in its constructor.
+- a call by an account that has an active savior, and whose code is neither empty nor an EIP-7702 delegation
 
-An account therefore opts in with its key, or while it is being created. A call made by its code is not enough.
+`WARM_ACCESS` is charged whenever the call is not the first of these, also if it then reverts.
 
-**`setGuardian`** follows the same rules as `setCompromisedSavior`, for the guardian, including the condition on the code. The guardian MAY be the same address as the savior.
+An account with a key therefore names its savior with that key, and a contract in its constructor. A contract, or an account that disabled its key, can replace a savior through its code, but cannot name its first one that way.
+
+**`setGuardian`** follows the same rules as `setCompromisedSavior`, for the guardian, including the conditions on the call, with the guardian in place of the savior. The guardian MAY be the same address as the savior.
 
 **`declareCompromised`** requires an active savior and an account that is not yet compromised. It sets `COMPROMISED`, and discards scheduled changes of the limit and the savior that are not yet effective. There is no way back.
 
@@ -244,7 +248,7 @@ Many contracts hold ETH for others and make calls that their users choose. The b
 
 A call by a contract therefore does not show that it agrees. Its constructor does, as the author wrote it. Contracts deployed before activation cannot opt in, which includes existing contract wallets. Accounts that disabled their key with EIP-7851 cannot either, as they can be such contracts too. They have to opt in before.
 
-The same holds for the code of a delegated account. A wallet may let a session key or a module make calls without value, and would thereby hand it the whole balance 14 days later. A delegation can also be created for an address whose key nobody knows, which then is a contract in all but name. The first savior and guardian of an account with a key are therefore only accepted from a transaction that the account sends to the system contract itself. This excludes sponsored transactions for this one step. Once an account has opted in, its code can act for it like its key.
+The same holds for the code of a delegated account. A wallet may let a session key or a module make calls without value, and would thereby hand it the whole balance 14 days later. A delegation can also be created for an address whose key nobody knows, which then is a contract in all but name. The first savior and guardian of an account with a key are therefore only accepted from a transaction that the account sends to the system contract itself. The same applies to every later change of the two, since whoever names them gets everything in the end. This excludes sponsored transactions for these calls. For everything else, the code of an account that has opted in can act for it like its key.
 
 ### No bypass
 
@@ -311,7 +315,7 @@ This proposal builds on the gas rules of the Glamsterdam upgrade. Since EIP-2780
 | Transfer to a new account                    | 204600           | 204600       | 216700  |
 | Example of a transfer by a delegated account | 30610            | 30610        | 42710   |
 
-Registering a savior or a guardian costs about 130000 gas each, setting the first limit 134000, a declaration up to 151000, and a sweep 48000. All but the sweep are mostly state creation.
+Registering a savior or a guardian costs about 130000 gas each, setting the first limit 134000, a declaration up to 156000, and a sweep 48000. All but the sweep are mostly state creation.
 
 The work for clients was measured with a block of 1500 transfers from different senders. This is the worst case for the added read, as each transfer needs another one. Times are the median of three runs including the state root, without signature recovery, on an Apple M3 Pro with 51500 accounts on disk.
 
@@ -397,7 +401,7 @@ A savior who also is the guardian can take all ETH of an account at any time aft
 
 Whether a contract opted in is not visible in its code, since only its constructor can do so. Those who deposit into a contract deployed after activation SHOULD check `saviorOf` and `guardianOf` for it, and block explorers SHOULD show them. The records also outlast the contract: if it is destroyed in the transaction that created it, and other code is later deployed at the same address with `CREATE2`, the savior and the guardian still apply to it.
 
-A contract that opts in MUST NOT make calls to targets chosen by others, as they could then change its limit, savior and guardian.
+A contract that opts in MUST NOT make calls to targets chosen by others, as they could then change its limit, savior and guardian. Its constructor MUST NOT make calls or delegate calls chosen by whoever deploys it, as with a proxy that runs initialization data, unless the address commits to that data.
 
 ### Changes scheduled before a key was replaced
 
@@ -445,7 +449,7 @@ A limited sender can invalidate its own pooled transactions by spending the allo
 
 ### Contracts with several users of one key
 
-Any code that can make an account call arbitrary targets, such as a wallet with session keys, can also call the system contract in its name. It cannot opt the account in, but once the account has done so, it can schedule changes of the limit, the savior and the guardian. Wallets SHOULD exclude `ACCOUNT_SECURITY_ADDRESS` from what such keys may call.
+Any code that can make an account call arbitrary targets, such as a wallet with session keys, can also call the system contract in its name. It cannot name a savior or a guardian for an account that has a key. But once the account has opted in, it can declare the account compromised, which is immediate and permanent, set the limit to zero, and schedule a removal of the limit. For a contract, and for an account that disabled its key, it can also replace the savior and the guardian. Wallets MUST exclude `ACCOUNT_SECURITY_ADDRESS` from what such keys may call.
 
 ## Copyright
 
