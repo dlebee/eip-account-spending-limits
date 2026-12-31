@@ -44,12 +44,9 @@ All findings are listed in [`formal/AUDIT.md`](./formal/AUDIT.md). It is an AI a
 | The savior may declare | no | yes | The savior can take everything at any time |
 | A separate guardian may declare | no | yes | One more address to choose, two more slots |
 
-Version B first combined the second and the last option. After [further review](https://ethereum-magicians.org/t/protocol-enforced-account-spending-limits/31046/4),
-it now uses only the last one and removes `declareCompromisedBySig`. A guardian covers what the signature was for, and without the
-signature no rule about old and new keys is needed at all. The first problem is gone with it.
+Version B combines the second and the last option. They are independent, so either can be dropped.
 
-What is lost is a fallback for an owner whose guardian is lost or does not react, and who cannot pay for a transaction. A delegated
-account can still declare through its code in a transaction that somebody else pays for.
+[Version C](./version-c.md) drops the second one.
 
 ## Open questions
 
