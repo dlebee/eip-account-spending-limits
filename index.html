@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spending limit storyboards</title>
+<style>
+:root{--bg:#eef2f8;--card:#fff;--ink:#1a2134;--soft:#55607a;--line:#cdd6e5;--sel:#1a2134;--seltext:#fff;
+--good:#1c7a4b;--goodbg:#dcf4e6;--bad:#b3271e;--badbg:#fde3e0;--warn:#8a5a00;--warnbg:#fdeecb}
+@media (prefers-color-scheme:dark){:root{--bg:#10141d;--card:#1a2030;--ink:#e9edf6;--soft:#a3aec5;--line:#323b50;--sel:#e9edf6;--seltext:#10141d;
+--good:#7fdca8;--goodbg:#153626;--bad:#ff9c92;--badbg:#431d1a;--warn:#f3c969;--warnbg:#3b2d0c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:28px 20px 60px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px}
+header{grid-column:1/-1}
+h1{font-size:30px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+header p{margin:0;color:var(--soft);max-width:70ch}
+.cast{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 0;padding:0;list-style:none;font-size:14px;color:var(--soft)}
+.cast b{color:var(--ink)}
+.cast i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+nav h2{font-size:13px;margin:18px 0 6px;color:var(--soft);font-weight:600}
+nav h2:first-child{margin-top:0}
+nav button{display:block;width:100%;text-align:left;font:inherit;font-size:15px;line-height:1.3;padding:8px 11px;margin:0 0 2px;border:0;border-radius:8px;background:none;color:var(--ink);cursor:pointer}
+nav button:hover{background:var(--card)}
+nav button[aria-selected=true]{background:var(--sel);color:var(--seltext);font-weight:600}
+button:focus-visible,select:focus-visible{outline:3px solid #3d6fd6;outline-offset:2px}
+.pick{display:none}
+section+section{margin-top:52px}
+section h2{font-size:25px;line-height:1.2;margin:0 0 4px}
+.lead{margin:0 0 16px;color:var(--soft);max-width:68ch}
+.board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.board li{background:var(--card);border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+@media (prefers-color-scheme:dark){.board li{border-color:var(--line)}}
+.board svg{display:block;width:100%;height:auto}
+.cap{padding:11px 14px 13px;border-top:2px solid var(--ink)}
+@media (prefers-color-scheme:dark){.cap{border-color:var(--line)}}
+.cap b{display:block;font-size:14px;color:var(--soft);font-weight:600}
+.end{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.end div{border-radius:10px;padding:13px 16px}
+.end h3{margin:0 0 3px;font-size:16px}
+.end p{margin:0}
+.good{background:var(--goodbg)}.good h3{color:var(--good)}
+.bad{background:var(--badbg)}.bad h3{color:var(--bad)}
+.warn{background:var(--warnbg)}.warn h3{color:var(--warn)}
+.do{background:var(--card);border:1px solid var(--line)}
+.board .rest{border:0!important;background:none;overflow:visible;display:grid;gap:16px}
+.rest .end{margin:0;grid-template-columns:1fr;height:100%}
+.roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.role{background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:0 16px 16px}
+@media (prefers-color-scheme:dark){.role{border-color:var(--line)}}
+.role svg{display:block;height:128px;margin:0 -16px 12px;width:calc(100% + 32px);background:#cfe6fb;border-radius:8px 8px 0 0}
+.role h3{margin:0;font-size:20px}.role .sub{margin:0 0 10px;color:var(--soft);font-size:14px}
+.role ul{list-style:none;margin:0;padding:0;font-size:15px;line-height:1.4}
+.role li{padding:7px 0 7px 26px;border-top:1px solid var(--line);position:relative}
+.role li:before{position:absolute;left:2px;font-weight:700}.role .y:before{content:"✓";color:var(--good)}.role .n:before{content:"✕";color:var(--bad)}
+.one{grid-template-columns:1fr!important}
+.wide{background:var(--card);border:2px solid var(--ink);border-radius:10px;overflow:hidden}.wide svg{display:block;width:100%;height:auto}
+@media (prefers-color-scheme:dark){.wide{border-color:var(--line)}}
+.tbl{width:100%;margin:16px 0 0;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden}
+.tbl th,.tbl td{text-align:left;vertical-align:top;padding:10px 16px;border-top:1px solid var(--line)}.tbl thead th{border-top:0;font-size:14px;color:var(--soft)}.tbl tbody th{width:32%}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.col h3{margin:0;font-size:20px}.col .sub{margin:0 0 12px;color:var(--soft)}
+.board.solo{grid-template-columns:minmax(0,1fr)}
+.pm{list-style:none;margin:16px 0 0;padding:4px 16px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.pm li{padding:8px 0 8px 26px;position:relative}.pm li+li{border-top:1px solid var(--line)}
+.pm li:before{position:absolute;left:2px;font-weight:700}.pm .y:before{content:"✓";color:var(--good)}.pm .n:before{content:"✕";color:var(--bad)}
+.status{margin:12px 0 0;font-size:14px;color:var(--soft)}
+.step{display:flex;justify-content:space-between;gap:12px;margin-top:22px}
+.step button{font:inherit;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);gap:16px}nav{display:none}.pick{display:block}
+.pick select{width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}}
+@media (max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}.roles{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:620px){.board,.end{grid-template-columns:minmax(0,1fr)}h1{font-size:25px}}
+.seqs{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.seqs figure{margin:0;background:#f7f9fd;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.seqs figcaption{background:var(--card);padding:10px 14px;font-weight:600;border-bottom:2px solid var(--ink)}.seqs svg{display:block;width:100%;height:auto}
+@media (prefers-color-scheme:dark){.seqs figure,.seqs figcaption{border-color:var(--line)}}
+@media (max-width:900px){.seqs{grid-template-columns:1fr}}
+.code{margin:16px 0 0;background:#161b29;color:#e6ebf7;border-radius:10px;padding:16px 18px;overflow:auto;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}.code .c{color:#8fa0c2}.code .k{color:#f3c969}
+.codeh{margin:22px 0 0;font-size:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Spending limit storyboards</h1>
+<p>One account with 100 ETH and a limit of 1 ETH per day. Start with the rules, then story 1. Each story adds a little more.</p>
+<ul class="cast" id="cast"></ul>
+</header>
+<nav id="nav" role="tablist" aria-label="Stories" aria-orientation="vertical"></nav>
+<label class="pick">Story <select id="pick"></select></label>
+<main id="main" tabindex="-1"></main>
+</div>
+<script>
+const C={owner:'#1f9184',thief:'#33343f',guardian:'#2c4a8f',savior:'#e06a2c',cosigner:'#8450c4',stranger:'#767c8b',app:'#c2467f'};
+const NAME={owner:'Owner',thief:'Thief',guardian:'Guardian',savior:'Savior',cosigner:'Cosigner',stranger:'Stranger',app:'App'};
+const INK='#1a2134',W=360,G=202;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const txt=(x,y,s,o={})=>`<text x="${x}" y="${y}" text-anchor="${o.a||'middle'}" font-size="${o.s||12}" font-weight="${o.w||600}" fill="${o.f||INK}">${esc(s)}</text>`;
+function who(r,x,o={}){ // figure standing on the ground
+  const c=C[r],y=G,h=y-74,skin={owner:'#f0c39e',thief:'#e8bd9a',guardian:'#a9714b',savior:'#f3cba9',cosigner:'#c98f64',stranger:'#dcb08f'}[r];
+  const st=`stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"`;
+  let g='';
+  if(r==='app'){g=`<path d="M${x} ${h-22}v-9" ${st}/><circle cx="${x}" cy="${h-34}" r="4" fill="${c}" ${st}/><rect x="${x-20}" y="${h-22}" width="40" height="32" rx="8" fill="#fff" ${st}/><circle cx="${x-8}" cy="${h-7}" r="3.4" fill="${INK}"/><circle cx="${x+8}" cy="${h-7}" r="3.4" fill="${INK}"/><rect x="${x-17}" y="${h+14}" width="34" height="42" rx="7" fill="${c}" ${st}/><path d="M${x-8} ${h+56}v16M${x+8} ${h+56}v16" ${st}/>`;}
+  else{
+    const up=o.up?`<path d="M${x+15} ${h+28}L${x+30} ${h+4}" ${st}/>`:`<path d="M${x+16} ${h+28}L${x+25} ${h+48}" ${st}/>`;
+    g=`<path d="M${x-8} ${h+58}v15M${x+8} ${h+58}v15" ${st}/><path d="M${x-16} ${h+28}L${x-25} ${h+48}" ${st}/>${up}<path d="M${x-18} ${h+60}v-28q0-14 18-14t18 14v28z" fill="${c}" ${st}/>`;
+    if(r==='thief')g+=`<path d="M${x-17} ${h+34}h34M${x-17} ${h+45}h34" stroke="#d9dbe4" stroke-width="4"/>`;
+    g+=`<circle cx="${x}" cy="${h}" r="17" fill="${skin}" ${st}/>`;
+    const eyes=`<circle cx="${x-6}" cy="${h+1}" r="2" fill="${INK}"/><circle cx="${x+6}" cy="${h+1}" r="2" fill="${INK}"/>`;
+    const mouth=o.sad?`<path d="M${x-5} ${h+10}q5-5 10 0" fill="none" ${st} />`:`<path d="M${x-5} ${h+7}q5 5 10 0" fill="none" ${st}/>`;
+    if(r==='owner')g+=`<path d="M${x-17} ${h}q-3-22 17-22t17 22q-6-10-17-10t-17 10z" fill="#5a3423" ${st}/>`+eyes+mouth;
+    if(r==='thief')g+=`<path d="M${x-17} ${h-5}q0-17 17-17t17 17z" fill="#1d1e27" ${st}/><rect x="${x-16}" y="${h-5}" width="32" height="11" rx="5" fill="#1d1e27"/><circle cx="${x-6}" cy="${h}" r="2.4" fill="#fff"/><circle cx="${x+6}" cy="${h}" r="2.4" fill="#fff"/>`+mouth;
+    if(r==='guardian')g+=`<path d="M${x-18} ${h-6}q0-11 5-15h26q5 4 5 15z" fill="#1c2f5e" ${st}/><rect x="${x-18}" y="${h-10}" width="36" height="5" fill="#101c3d" ${st}/><path d="M${x-21} ${h-5}h42q0 5-5 5h-32q-5 0-5-5z" fill="#101c3d" ${st}/><circle cx="${x}" cy="${h-15}" r="3.2" fill="#f6c945" stroke="${INK}" stroke-width="1.4"/>`+`<path d="M${x-9} ${h+3}h6M${x+3} ${h+3}h6" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/><circle cx="${x-6}" cy="${h+7}" r="1.9" fill="${INK}"/><circle cx="${x+6}" cy="${h+7}" r="1.9" fill="${INK}"/><path d="M${x-4} ${h+13}h8" ${st}/>`+`<path d="M${x-16} ${h+22}l8 5M${x+16} ${h+22}l-8 5" stroke="#f6c945" stroke-width="3" stroke-linecap="round"/><path d="M${x} ${h+28}l8 3v7q0 7-8 11q-8-4-8-11v-7z" fill="#f6c945" ${st}/>`;
+    if(r==='savior')g+=`<path d="M${x-17} ${h-3}q2-19 17-19t17 19q-9-7-17-7t-17 7z" fill="#d9b13b" ${st}/>`+eyes+mouth+`<circle cx="${x}" cy="${h+40}" r="10" fill="#fff" ${st}/><circle cx="${x}" cy="${h+40}" r="4" fill="${c}" ${st}/>`;
+    if(r==='cosigner')g+=`<path d="M${x-17} ${h-2}q0-20 17-20t17 20l-5-8h-24z" fill="#22232c" ${st}/><circle cx="${x-7}" cy="${h+1}" r="5" fill="#fff" ${st}/><circle cx="${x+7}" cy="${h+1}" r="5" fill="#fff" ${st}/>`+mouth+`<rect x="${x-9}" y="${h+31}" width="18" height="14" rx="2" fill="#fff" ${st}/><path d="M${x-4} ${h+38}l3 3 6-6" fill="none" ${st}/>`;
+    if(r==='stranger')g+=`<path d="M${x-20} ${h+14}q-4-38 20-38t20 38q-5-24-20-24t-20 24z" fill="${c}" ${st}/>`+eyes+mouth;
+  }
+  return g+txt(x,G+20,o.label||NAME[r],{f:o.night?'#fff':INK});
+}
+function phone(x,lines,l){const y=G-108,st=`stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"`;
+  return `<path d="M${x-45} ${y+16}q-9 14 0 28M${x+45} ${y+16}q9 14 0 28" fill="none" ${st} stroke-linecap="round"/><rect x="${x-36}" y="${y}" width="72" height="104" rx="11" fill="#2b2f3d" ${st}/><rect x="${x-30}" y="${y+9}" width="60" height="82" rx="4" fill="#fff"/><rect x="${x-26}" y="${y+14}" width="52" height="20" rx="5" fill="#d9534a"/>`+txt(x,y+28,'ALERT',{s:11,w:700,f:'#fff'})+lines.map((t,i)=>txt(x,y+50+i*14,t,{s:10.5})).join('')+txt(x,G+20,l||'Owner’s phone');}
+function smart(x,l,k){const y=G-78,st=`stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"`,c=k==='pq'?'#2b8fa8':'#8450c4';
+  const in_=k==='pq'?key(x-19,y+30)+key(x-19,y+52):[-22,0,22].map(d=>`<circle cx="${x+d}" cy="${y+31}" r="7.5" fill="#f0c39e" ${st}/><path d="M${x+d-10} ${y+56}q0-15 10-15t10 15z" fill="${c}" ${st}/>`).join('');
+  return `<rect x="${x-44}" y="${y}" width="88" height="74" rx="10" fill="${c}" ${st}/><rect x="${x-37}" y="${y+14}" width="74" height="50" rx="5" fill="#fff" ${st}/>`+in_+txt(x,G+20,l||'Smart account');}
+function vault(x,amt,o={}){
+  const s=o.state||'ok',f={ok:'#8fa3bf',frozen:'#a8dcf5',empty:'#c3c7d0'}[s],y=G-88,st=`stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"`;
+  let g=`<rect x="${x-50}" y="${y}" width="100" height="84" rx="9" fill="${f}" ${st}/><rect x="${x-42}" y="${y+8}" width="84" height="68" rx="5" fill="#fff" ${st}/><path d="M${x-36} ${G-4}v6M${x+36} ${G-4}v6" ${st}/>`;
+  g+=txt(x,y+36,amt,{s:17,w:700});
+  if(o.left!=null){const w=64*o.left;g+=`<rect x="${x-32}" y="${y+47}" width="64" height="9" rx="4.5" fill="#e2e7f0"/><rect x="${x-32}" y="${y+47}" width="${w}" height="9" rx="4.5" fill="${o.left>.35?'#2a9d6a':'#d9534a'}"/>`+txt(x,y+69,o.note||'today’s limit',{s:9.5});}
+  else if(o.note)g+=txt(x,y+58,o.note,{s:11});
+  if(s==='frozen')g+=[[-50,0],[-22,0],[8,0],[34,0]].map(([d],i)=>`<path d="M${x+d+2} ${y+1}l6 ${13+i%2*7} 6-${13+i%2*7}z" fill="#e8f8ff" stroke="${INK}" stroke-width="1.6"/>`).join('');
+  return g+txt(x,G+20,o.label||(s==='frozen'?'Compromised':'Account'),{f:o.night?'#fff':INK});
+}
+function bridge(x){const y=G,st=`stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"`;
+  return `<path d="M${x-62} ${y}v-46h124v46h-22q0-28-40-28t-40 28z" fill="#b9a68c" ${st}/><path d="M${x-68} ${y-46}h136v-10h-136z" fill="#d8c8b0" ${st}/>`+txt(x,y-63,'5,000 ETH',{s:14,w:700})+txt(x,G+20,'Bridge contract');}
+function cal(x,y,a,b){return `<rect x="${x-30}" y="${y}" width="60" height="56" rx="7" fill="#fff" stroke="${INK}" stroke-width="2.4"/><path d="M${x-30} ${y+16}v-9q0-7 7-7h46q7 0 7 7v9z" fill="#d9534a" stroke="${INK}" stroke-width="2.4"/>`+txt(x,y+36,a,{s:17,w:700})+txt(x,y+49,b,{s:9.5});}
+function paper(x,y,lines,mark){return `<rect x="${x-46}" y="${y}" width="92" height="${20+lines.length*14}" rx="5" fill="#fffef5" stroke="${INK}" stroke-width="2.2"/>`+lines.map((l,i)=>txt(x,y+20+i*14,l,{s:11})).join('')+(mark?stamp(x+49,y-3,mark):'');}
+function stamp(x,y,k){const ok=k==='ok';return `<circle cx="${x}" cy="${y}" r="13" fill="${ok?'#2a9d6a':'#d9534a'}" stroke="${INK}" stroke-width="2.2"/>`+(ok?`<path d="M${x-6} ${y}l4 5 8-9" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>`:`<path d="M${x-5} ${y-5}l10 10M${x+5} ${y-5}l-10 10" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>`);}
+function coin(x,y,l){return `<rect x="${x-29}" y="${y-12}" width="58" height="24" rx="12" fill="#f6c945" stroke="${INK}" stroke-width="2.2"/>`+txt(x,y+4.5,l,{s:12,w:700});}
+function arrow(a,b,y,k){const d=b>a?1:-1;return `<path d="M${a} ${y}H${b-d*7}" stroke="${INK}" stroke-width="3" stroke-dasharray="${k?'5 5':'0'}"/><path d="M${b} ${y}l${-d*11}-6v12z" fill="${INK}"/>`+(k?stamp((a+b)/2,y,k):'');}
+function key(x,y){return `<g stroke="${INK}" stroke-width="2.2" fill="#f6c945"><path d="M${x+7} ${y-3}h24v6h-4v6h-6v-6h-14z"/><circle cx="${x}" cy="${y}" r="9"/></g><circle cx="${x}" cy="${y}" r="3" fill="#fff" stroke="${INK}" stroke-width="1.6"/>`;}
+function say(x,s,o={}){ // speech bubble above a figure at x
+  const max=o.max||24,words=s.split(' '),L=[''];for(const w of words){if((L[L.length-1]+' '+w).trim().length>max)L.push(w);else L[L.length-1]=(L[L.length-1]+' '+w).trim();}
+  const w=Math.max(...L.map(l=>l.length))*6.7+22,h=L.length*15+13,y=30,c=Math.min(Math.max(o.cx||x,w/2+6),W-w/2-6),t=Math.min(Math.max(x,c-w/2+16),c+w/2-16);
+  return `<path d="M${t-7} ${y+h-2}L${x} ${Math.min(y+h+14,106)}L${t+7} ${y+h-2}z" fill="#fff" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><rect x="${c-w/2}" y="${y}" width="${w}" height="${h}" rx="11" fill="#fff" stroke="${INK}" stroke-width="2.2"/><path d="M${t-6} ${y+h-1.2}h12" stroke="#fff" stroke-width="4.5"/>`+L.map((l,i)=>txt(c,y+19+i*15,l,{s:12.5,w:500})).join('');
+}
+const SKY={day:['#cfe6fb','#a9cf9a'],bad:['#fbd3cc','#d3a596'],good:['#cdeedd','#9ccb94'],night:['#2c3560','#1d2445'],wait:['#e6e0f5','#b9b2d3']};
+const scene=(sky,...it)=>`<svg viewBox="0 20 ${W} 214" role="img" font-family="inherit"><rect width="${W}" height="234" fill="${SKY[sky][0]}"/><rect y="${G-6}" width="${W}" height="40" fill="${SKY[sky][1]}"/>${it.join('')}</svg>`;
+const N={night:1};
+const role=(r,sub,can,cant)=>`<div class="role"><svg viewBox="0 96 90 112" aria-hidden="true">${who(r,45,{label:' '})}</svg><h3>${NAME[r]}</h3><p class="sub">${sub}</p><ul>${can.map(x=>`<li class="y">${x}</li>`).join('')}${cant.map(x=>`<li class="n">${x}</li>`).join('')}</ul></div>`;
+const RULES=()=>`<div class="roles">
+${role('owner','Has the key',['Spends up to the limit','Changes the limit (higher: 14 days)','Assigns the guardian and the savior','Turns the feature off, after 14 days','Marks the account compromised'],['Cannot go over the limit'])}
+${role('guardian','Optional, recommended',['Skips the 14 days for a higher limit','Lowers the limit','Marks the account compromised'],['Cannot assign anyone','Cannot turn the feature off','Cannot take money'])}
+${role('savior','Required',['Collects the ETH once the account is marked compromised'],['Cannot mark the account','Cannot do anything before that'])}
+</div>
+<div class="end"><div class="do"><h3>Three roles, not three people</h3><p>We draw them as three people to tell them apart. Normally they are three keys that you hold yourself, each kept in a different place. A thief can only be in one place at a time.</p></div>
+<div class="do"><h3>Three different accounts</h3><p>The owner, the guardian and the savior must be three different accounts. The network refuses anything else. One account in two roles could mark the account and take the money.</p></div><div class="do"><h3>Who to set as guardian</h3><p>A separate account that you use for nothing else, with its key in a different place. Give it a little ETH for fees. It must not use this feature itself: no limit, no savior and no guardian of its own. Otherwise somebody could mark the guardian compromised, and it could no longer act for you. Never let two accounts guard each other. An organization uses a quorum that is more secure than the account it guards.</p></div>
+<div class="do"><h3>Who to set as savior</h3><p>Also a separate account that does not use this feature itself, with its key in a third place. Test that you can really use it before you rely on it: if the savior key is lost, a marked account’s ETH is lost too.</p></div>
+<div class="do"><h3>Only the owner assigns the guardian and the savior</h3><p>This always takes 14 days, and the guardian cannot speed it up. Otherwise whoever steals the guardian key could name their own savior and take everything. A savior can be replaced, but never removed. Only the guardian is optional.</p></div>
+<div class="do"><h3>“Compromised” cannot be undone</h3><p>Marking moves no ETH. It stops the account from sending any. Everything that is waiting is thrown away: a new savior, a new guardian, a new limit. What is active at that moment is kept, and can never be changed again. Then the savior collects the ETH, in a second step. Nobody can undo the mark.</p></div>
+<div class="do"><h3>Turning the feature off</h3><p>A limit of zero is not allowed. The owner can turn the feature off instead, which always takes 14 days. An account that is marked compromised can never turn it off.</p></div>
+<div class="do"><h3>No ETH for the fee?</h3><p>If the limit is used up or tiny, the owner can still act. The owner signs, and another account sends the transaction and pays the fee: the savior, the guardian or a friend. This does not touch the limit.</p></div>
+<div class="do"><h3>The limit is for sending, never for receiving</h3><p>Anyone can send ETH to the account at any time, in any amount, also after it was marked compromised. Money coming in does not use up the limit, and does not raise it.</p></div></div>`;
+const wide=(...it)=>`<svg viewBox="0 20 780 214" role="img" font-family="inherit"><rect width="780" height="234" fill="${SKY.day[0]}"/><rect y="${G-6}" width="780" height="40" fill="${SKY.day[1]}"/>${it.join('')}</svg>`;
+const zone=(x,t)=>txt(x,46,t,{s:15,w:700});
+const link=(a,b,t)=>arrow(a,b,150)+txt((a+b)/2,138,t,{s:11});
+const col=(k,title,sub,panels,plus,minus)=>`<div class="col ${k}"><h3>${title}</h3><p class="sub">${sub}</p><ol class="board solo">${panels.map(([w,c,v])=>`<li>${v.replace('role="img"',`role="img" aria-label="${esc(c)}"`)}<div class="cap"><b>${w}</b>${c}</div></li>`).join('')}</ol><ul class="pm">${plus.map(x=>`<li class="y">${x}</li>`).join('')}${minus.map(x=>`<li class="n">${x}</li>`).join('')}</ul></div>`;
+const COMPARE=()=>`<div class="cols">
+${col('g','With a guardian','No race. The guardian stops the thief for you.',[
+ ['1. Notice','The alert arrives. You call your guardian.',scene('day',phone(105,['Limit off','in 14 days']),who('owner',245,{sad:1}),say(245,'That wasn’t me!',{cx:245}))],
+ ['2. Mark','The guardian marks the account with its own key and pays its own fee. The thief cannot stop that.',scene('day',who('guardian',75,{up:1}),say(75,'Compromised!',{cx:90}),vault(245,'99 ETH',{state:'frozen'}))],
+ ['3. Collect','The savior collects the ETH.',scene('good',who('savior',75),coin(160,150,'99'),arrow(120,205,176),vault(280,'99 ETH',{label:'New account'}))]],
+ ['No race: the thief cannot get ahead of the guardian or block it','Easier to deal with a theft: it works even if the thief turned off your key or used up the limit','The guardian can lower the limit to slow the thief down','A higher limit can apply at once'],
+ ['One more key to set up and keep in a separate place','If the guardian key is stolen, the thief can lower your limit or mark the account, but never take money'])}
+${col('n','Without a guardian','You race the thief, with the same key the thief has.',[
+ ['1. Notice','The alert arrives. Nobody else can act for you.',scene('day',phone(105,['Limit off','in 14 days']),who('owner',245,{sad:1}),say(245,'That wasn’t me!',{cx:245}))],
+ ['2. Mark','You sign “compromised”. If the limit is used up, the savior or a friend pays the fee. The thief races you.',scene('bad',who('owner',60,{up:1}),say(60,'Compromised!',{cx:75}),who('savior',170),coin(115,150,'fee'),who('thief',295),say(295,'Me first!',{cx:290}))],
+ ['3. Collect','If you win once within 14 days, the savior collects the ETH.',scene('wait',who('savior',75),coin(160,150,'?'),arrow(120,205,176),vault(280,'? ETH',{label:'New account'}))]],
+ ['No extra key to set up','The limit still caps the loss at 1 ETH a day and buys you 14 days','Enough for small amounts'],
+ ['It is a race, and the thief has the same key','If the thief turns off your key, you cannot mark the account and lose everything after 14 days','A higher limit always takes 14 days'])}
+</div>`;
+const SETUPS=[
+ {t:'A simple user',l:'One person with three wallets of their own.',setup:{
+  svg:()=>wide(zone(110,'Guardian'),vault(110,'0.1 ETH',{note:'for fees',label:'Guardian wallet'}),link(175,300,'approves · lowers · marks'),zone(390,'Protected account'),vault(390,'10 ETH',{left:1,note:'1 ETH a day',label:'Your wallet'}),link(455,600,'ETH after the mark'),zone(670,'Savior'),vault(670,'0 ETH',{label:'Savior wallet'})),
+  rows:[['Your wallet','At most 1 ETH a day, until you mark the account with the guardian wallet'],['The guardian wallet','Nothing is lost. It can only lower the limit or mark the account'],['The savior wallet','Nothing. It can only collect after a mark'],['Your wallet + the guardian wallet','Everything in your wallet, at once']],
+  note:['The one thing that matters','Keep the three keys in different places. A thief can only be in one place at a time, so one theft cannot reach two of them.']}},
+ {t:'An exchange',l:'Several hot wallets pay out withdrawals, each with its own limit. They share one treasury as savior and one guardian that is more secure than any of them: a quorum, where several parties must agree.',setup:{
+  svg:()=>wide(zone(80,'Guardian'),smart(80,'Quorum, more secure'),link(138,228,'guards all three'),zone(400,'Hot wallets'),vault(290,'500 ETH',{left:1,note:'200 ETH a day',label:'Hot wallet 1'}),vault(400,'500 ETH',{left:1,note:'200 ETH a day',label:'Hot wallet 2'}),vault(510,'500 ETH',{left:1,note:'200 ETH a day',label:'Hot wallet 3'}),link(570,640,'after the mark'),zone(705,'Savior'),vault(705,'90k ETH',{label:'Treasury, quorum'})),
+  rows:[['One hot wallet key','At most that wallet’s daily limit. The guardian marks it, and its ETH goes to the treasury. The other hot wallets keep working'],['The guardian quorum','No money is lost. It could lower limits or mark hot wallets, which sends their ETH to the treasury'],['The treasury','Nothing from the hot wallets. The treasury’s own funds depend on its own security'],['One hot wallet key + the guardian quorum','Everything in that one hot wallet, at once'],['The guardian quorum + the treasury','Everything in all hot wallets']],
+  note:['The guardian must be more secure than what it guards','A hot wallet key sits on a server and can be stolen. The guardian decides whether a stolen key gets more than the limit, so it has to be much harder to reach: a quorum, where no single person or machine can act alone. How the quorum is built is up to the exchange. It can be a Safe, MPC or HSMs. The network only sees one address.']}}];
+const S=[
+['Start here',[{t:'The rules',l:'Three roles, and what each one can and cannot do. Usually all three are yours.',facts:1},{t:'With or without a guardian',l:'The guardian is optional. With one, you do not have to race the thief, and a theft is easier to deal with.',compare:1}]],
+['The basics',[
+ {t:'Setting it up',l:'The owner names a savior, then switches the limit on. A guardian is optional, but recommended.',p:[
+  ['Day 0','The owner names a savior: the only one who can rescue the money later.',scene('day',who('owner',70,{up:1}),say(70,'You are my savior.',{cx:100}),who('savior',250))],
+  ['Day 0, optional','The owner can also name a guardian, who can approve a new limit without the wait, and stop a thief. Recommended.',scene('day',who('owner',70,{up:1}),say(70,'And you are my guardian.',{cx:115}),who('guardian',250))],
+  ['Day 14','Both start to count after 14 days. Then the owner sets a limit of 1 ETH per day.',scene('good',cal(65,120,'14','days'),who('owner',165,{up:1}),vault(285,'100 ETH',{left:1}))]],
+  r:['good','Ready','The network itself checks every payment from now on, whatever wallet is used.'],d:['Good to know','They are usually your own wallets, with their keys kept in different places. An organization can use a quorum. The network only checks the address that calls.']},
+ {t:'A normal day',l:'Small payments just work. A big one is stopped.',p:[
+  ['Morning','Paying 0.2 ETH is fine. 0.8 ETH is left for today.',scene('day',who('owner',55),vault(165,'99.8 ETH',{left:.8}),coin(262,140,'0.2'),arrow(222,310,166))],
+  ['Afternoon','A 5 ETH payment is over the limit and is refused. Only the network fee is spent.',scene('bad',who('owner',55,{sad:1}),vault(165,'99.8 ETH',{left:.8}),coin(275,130,'5'),arrow(222,328,166,'no'))],
+  ['During the day','The limit refills slowly, second by second.',scene('wait',vault(120,'99.8 ETH',{left:.93}),cal(260,120,'+1','ETH a day'))]],
+  r:['good','Works as expected','Everyday payments go through, big surprises do not.'],d:['Good to know','Network fees count toward the limit too.']},
+ {t:'Raising the limit alone',l:'Without a guardian, the owner waits 14 days.',p:[
+  ['Day 0','The owner asks for 5 ETH per day.',scene('day',who('owner',65,{up:1}),say(65,'I need 5 ETH a day.',{cx:105}),paper(220,120,['Limit: 5 ETH','starts day 14']))],
+  ['Day 0 to 14','The old limit stays. The owner can cancel at any time.',scene('wait',cal(100,120,'14','days'),vault(240,'100 ETH',{left:1}))],
+  ['Day 14','The new limit starts by itself.',scene('good',who('owner',70),vault(230,'100 ETH',{left:1,note:'5 ETH a day'}))]],
+  r:['good','Slow, but safe','No guardian needed. Making the limit stricter always works at once.'],d:['Why wait?','A thief with your key could ask for the same thing. The wait is your time to notice.']},
+ {t:'Raising it with a guardian',l:'The guardian says yes, so there is no wait.',p:[
+  ['Minute 0','The owner asks for 50 ETH per day.',scene('day',who('owner',65,{up:1}),say(65,'We need 50 ETH a day.',{cx:110}),paper(225,120,['Limit: 50 ETH','starts day 14']))],
+  ['Minute 5','The guardian checks it and approves exactly this change.',scene('day',paper(105,120,['Limit: 50 ETH'],'ok'),who('guardian',250,{up:1}),say(250,'Approved.'))],
+  ['At once','The new limit starts. Both had to agree.',scene('good',who('owner',55),vault(180,'100 ETH',{left:1,note:'50 ETH a day'}),who('guardian',305))],
+  ['Later','The big payment is done, so the guardian lowers the limit again. That works at once.',scene('good',who('guardian',70,{up:1}),say(70,'Back to 1 ETH a day.',{cx:105}),vault(240,'60 ETH',{left:1,note:'1 ETH a day'}))]],
+  r:['good','Up together, down at once','Raising needs the owner and the guardian. Lowering needs only one of them.'],d:['Keep in mind','A higher limit is also what a thief could take. Raise it only for as long as you need it.']},
+ {t:'Turning the feature off',l:'Only the owner can do it, and it always takes 14 days.',p:[
+  ['Day 0','The owner asks to turn the limit off.',scene('day',who('owner',65,{up:1}),say(65,'Turn the limit off.',{cx:100}),paper(225,120,['No limit','starts day 14']))],
+  ['Day 0','The guardian cannot approve this, and cannot do it alone.',scene('day',paper(105,120,['No limit'],'no'),who('guardian',250),say(250,'Not mine to approve.',{cx:235}))],
+  ['Day 0 to 14','The limit stays. The owner can still cancel.',scene('wait',cal(100,120,'14','days'),vault(240,'100 ETH',{left:1}))],
+  ['Day 14','The limit is off. The account works as before it had one.',scene('good',who('owner',70),vault(230,'100 ETH',{note:'no limit'}))]],
+  r:['good','Always 14 days','Nobody can speed it up, so a thief with your key cannot either.'],d:['Good to know','Your savior and your guardian stay named. An account that is marked compromised can never turn the feature off.'],s:'Tested in the prototype.'}]],
+['When a thief shows up',[
+ {t:'The key is stolen',l:'First notice, then the guardian marks the account, then the savior empties it.',p:[
+  ['Minute 0','The thief has the key and takes all that the limit allows: 1 ETH.',scene('bad',who('thief',65),key(100,150),vault(195,'99 ETH',{left:.02}),coin(300,140,'1'),arrow(250,335,166))],
+  ['Minute 1','They ask to turn the limit off. That takes 14 days.',scene('bad',who('thief',65),say(65,'Turn the limit off!',{cx:100}),paper(215,118,['No limit','starts day 14']))],
+  ['Minute 2','The owner’s wallet sends an alert. The owner calls the guardian.',scene('day',phone(105,['No limit','in 14 days']),who('owner',245,{sad:1}),say(245,'That wasn’t me!',{cx:245}))],
+  ['Hour 1','Second step: the guardian marks the account compromised. No wait for that.',scene('day',who('guardian',75,{up:1}),say(75,'Compromised!',{cx:90}),vault(245,'99 ETH',{state:'frozen'}))],
+  ['Hour 1','The savior moves everything out right away. The money can only go this way.',scene('good',vault(75,'0 ETH',{state:'empty',label:'Old account'}),coin(180,86,'99'),arrow(132,228,156),who('savior',180),vault(290,'99 ETH',{label:'New account'}))]],
+  r:['good','99 of 100 ETH saved','Without a limit, all 100 would be gone in the first minute.'],d:['How to fight it','Turn on alerts and have a guardian. The thief cannot stop the guardian, because it uses its own key.']},
+ {t:'The thief uses up the limit',l:'Fees count toward the limit too, so the owner cannot pay for a transaction.',p:[
+  ['Day 1','The thief spends the limit as soon as it refills.',scene('bad',who('thief',80),coin(150,150,'1'),vault(255,'98 ETH',{left:.01}))],
+  ['Day 1','The owner gets an alert, but nothing is left for a fee.',scene('day',phone(105,['1 ETH sent','again']),who('owner',245,{sad:1}),say(245,'I can’t pay the fee!',{cx:240}))],
+  ['Second step','The guardian marks the account and pays the fee from its own account.',scene('day',who('guardian',75,{up:1}),say(75,'Compromised!',{cx:90}),coin(160,160,'my fee'),vault(275,'98 ETH',{state:'frozen'}))],
+  ['Right after','The savior moves everything out.',scene('good',who('savior',75),coin(160,150,'98'),arrow(120,205,176),vault(280,'98 ETH',{label:'New account'}))]],
+  r:['good','About 98 ETH saved','The guardian does not depend on what is left of the limit.'],d:['Also possible','The guardian can first lower the limit to almost nothing, so the thief gets next to nothing more.']},
+ {t:'The thief asks the guardian',l:'The thief wants to skip the 14 days.',p:[
+  ['Day 0','With the stolen key, the thief asks for a limit of 90 ETH a day.',scene('bad',who('thief',65),key(102,150),paper(230,118,['Limit: 90 ETH','starts day 14']))],
+  ['Day 0','The guardian is asked to approve, but did not hear about it from the owner.',scene('day',paper(95,118,['Limit: 90 ETH'],'no'),who('guardian',240,{up:1}),say(240,'I’ll call the owner first.',{cx:225}))],
+  ['Day 0','The owner has the alert too, and now knows the key is stolen.',scene('day',phone(105,['Limit: 90 ETH','in 14 days']),who('owner',245,{sad:1}),say(245,'That wasn’t me!',{cx:245}))],
+  ['Second step','The guardian marks the account compromised, and the savior can move the ETH.',scene('good',who('guardian',70,{up:1}),say(70,'Compromised!',{cx:85}),vault(195,'99 ETH',{state:'frozen'}),who('savior',310))]],
+  r:['good','The wait holds','An old approval does not help the thief: each one is for a single request and date.'],d:['How to fight it','A guardian should always check with the owner another way, such as a call.']},
+ {t:'The thief races you',l:'No guardian? Then you and the thief use the same key, and only one transaction per number counts.',p:[
+  ['You try','You send “compromised” as transaction number 7.',scene('day',who('owner',65,{up:1}),say(65,'Compromised!',{cx:80}),paper(215,118,['No. 7','compromised']))],
+  ['They race','The thief sees it and sends their own number 7 with a higher fee.',scene('bad',who('thief',65),say(65,'I pay more!',{cx:85}),paper(215,118,['No. 7','anything']))],
+  ['The result','Theirs goes in first. Yours no longer counts, and you have to try again.',scene('bad',paper(95,118,['No. 7','thief'],'ok'),paper(235,118,['No. 7','owner'],'no'))],
+  ['With a guardian','The guardian has its own key and its own numbers. The thief cannot push it out.',scene('good',who('guardian',75,{up:1}),say(75,'My own number 1.',{cx:105}),vault(245,'99 ETH',{state:'frozen'}))]],
+  r:['warn','Without a guardian it is a race','You must win once within 14 days. The thief must win every time. There is no promise.'],d:['How to fight it','Name a guardian. It is the reliable way, and it cannot drain the account: the money can only go to your savior.'],s:'The race is how Ethereum transactions work. It is not tested in the prototype.'},
+ {t:'The thief floods the network',l:'Can the account send endless transactions without paying?',p:[
+  ['The idea','The limit is used up, so the thief sends 1,000 transactions that cannot be paid.',scene('bad',who('thief',60),paper(165,100,['Tx 1']),paper(180,122,['Tx 2']),paper(195,144,['Tx 3 …']),say(60,'Spam!',{cx:65}))],
+  ['At the door','Every node checks the limit first, and does not pass on what cannot pay its fee.',scene('good',paper(95,122,['Tx 1 … 1,000'],'no'),txtBox(255,140,'Ethereum node'))],
+  ['The tricky case','A transaction can become unpayable while it waits. So only one may wait per account.',scene('good',paper(95,122,['1 waiting'],'ok'),txtBox(255,140,'Ethereum node'))]],
+  r:['good','No free spam','It works like an account that has no ETH for fees.'],d:['Good to know','Ethereum nodes already use the “one waiting” rule for accounts with wallet code.'],s:'The check at the door is tested. The “one waiting” rule for these accounts is not built yet.'},
+ {t:'The thief turns off your key',l:'A proposed Ethereum feature (EIP-7851, still a draft) would let whoever has the key switch it off for good.',p:[
+  ['Day 0','The thief puts in their own wallet code, switches your key off, and asks for no limit.',scene('bad',who('thief',60),key(150,150),stamp(168,150,'no'),paper(280,118,['No limit','starts day 14']))],
+  ['Day 0','You get the alert, but your key no longer counts. You call your guardian.',scene('day',phone(105,['No limit','in 14 days']),who('owner',245,{sad:1}),say(245,'I need your help!',{cx:245}))],
+  ['Day 1','The guardian marks the account, with its own key and its own fee.',scene('day',who('guardian',75,{up:1}),say(75,'Compromised!',{cx:90}),vault(245,'98 ETH',{state:'frozen'}))],
+  ['Day 1','The savior moves the money out at once.',scene('good',who('savior',75),coin(160,150,'98'),arrow(120,205,176),vault(280,'98 ETH',{label:'New account'}))]],
+  r:['good','With a guardian: about 98 ETH saved','Locking you out does not help the thief.'],d:['Without a guardian','Nobody can mark the account. After 14 days the thief takes everything. This is the best reason to have a guardian.'],s:'Both outcomes are tested in the prototype.'},
+ {t:'The thief names their own savior',l:'With your key, the thief asks for a savior and a guardian of their own. Both take 14 days.',p:[
+  ['Minute 0','The thief asks for a new savior and a new guardian.',scene('bad',who('thief',65),key(102,150),paper(235,112,['New savior','New guardian','start day 14']))],
+  ['Minute 2','The owner gets the alert and calls the guardian.',scene('day',phone(105,['New savior','in 14 days']),who('owner',245,{sad:1}),say(245,'That wasn’t me!',{cx:245}))],
+  ['Hour 1','The guardian marks the account compromised.',scene('day',who('guardian',75,{up:1}),say(75,'Compromised!',{cx:90}),vault(245,'99 ETH',{state:'frozen'}))],
+  ['At the same moment','Everything that was waiting is thrown away. Your savior and guardian stay as they were.',scene('good',paper(110,116,['New savior','New guardian'],'no'),who('thief',265,{sad:1}))],
+  ['Right after','Your own savior collects the ETH.',scene('good',who('savior',75),coin(160,150,'99'),arrow(120,205,176),vault(280,'99 ETH',{label:'New account'}))]],
+  r:['good','The thief’s requests are gone','After the mark nobody can change the savior or the guardian again.'],d:['The catch','This only works inside the 14 days. If nobody reacts in that time, the thief’s savior becomes the real one.'],s:'Tested in the prototype.'},
+ {t:'A stranger tricks a bridge',l:'Some contracts hold a lot of ETH and make any call a user asks for.',p:[
+  ['The trick','A stranger asks the bridge to pass on: “this person is my savior”.',scene('bad',who('stranger',60),say(60,'Please pass this on…',{cx:100}),bridge(245))],
+  ['The rule','The contract must also write its own “yes”. Users cannot make it do that.',scene('good',who('stranger',60,{sad:1}),paper(150,116,['No “yes”','found'],'no'),bridge(275))]],
+  r:['good','Refused','The bridge keeps its 5,000 ETH.'],d:['Who can use it','A contract wallet whose owners really want a limit can write the “yes”.']}]],
+['When another key is stolen',[
+ {t:'The guardian key is stolen',l:'What can a thief do with only the guardian key?',p:[
+  ['It tries','The thief wants to raise the limit and take the money.',scene('bad',who('thief',75),key(112,150),say(75,'Now it’s all mine!',{cx:105}),vault(255,'100 ETH',{left:1}))],
+  ['It cannot','Raising the limit only works if the owner asked for it. Turning it off is up to the owner alone.',scene('good',paper(100,118,['Nothing to','approve'],'no'),vault(255,'100 ETH',{left:1}))],
+  ['It can annoy','The thief can lower the limit to almost nothing, or mark the account compromised.',scene('bad',who('thief',75),key(112,150),say(75,'Then nobody spends!',{cx:110}),vault(240,'100 ETH',{state:'frozen'}))],
+  ['The way out','The ETH can only go to your savior wallet. You collect it there.',scene('good',who('savior',75),coin(160,150,'100'),arrow(120,205,176),vault(280,'100 ETH',{label:'New account'}))]],
+  r:['warn','Annoying, not a theft','You may need a new account, but the thief never gets the money.'],d:['What to do','If the limit still covers a fee, name a new guardian, which takes 14 days. If the thief lowered it to almost nothing, you cannot pay for that. Then mark the account yourself, in a transaction that another account pays for, and collect the ETH with your savior wallet.']},
+ {t:'The savior key is stolen',l:'What can a thief do with only the savior key?',p:[
+  ['It tries','The thief wants to move the money out.',scene('bad',who('thief',75),key(112,150),say(75,'Time to go shopping!',{cx:115}),vault(255,'100 ETH',{left:1}))],
+  ['It cannot','The account must be marked first, and only the owner or the guardian can do that.',scene('good',paper(100,118,['Not','compromised'],'no'),vault(255,'100 ETH',{left:1}))]],
+  r:['good','Nothing happens','A stolen savior key is harmless on its own.'],d:['What to do','Name a new savior and wait 14 days. The guardian cannot speed this up. Do not mark the account before that.']}]],
+['When it goes wrong',[
+ {t:'Nobody notices',l:'The limit buys time. The owner has to use it.',p:[
+  ['Day 0','The thief takes 1 ETH and asks for no limit.',scene('bad',who('thief',65),coin(130,150,'1'),paper(240,118,['No limit','starts day 14']))],
+  ['Day 1 to 13','The request is public, but the owner has no alerts turned on.',scene('night',who('owner',90,{night:1}),say(90,'Zzz…',{cx:95}),cal(240,120,'13','days'))],
+  ['Day 14','The limit is gone, and so is the money.',scene('bad',who('thief',75),coin(150,150,'100'),vault(270,'0 ETH',{state:'empty'}))]],
+  r:['bad','Everything is lost','It only took longer.'],d:['How to fight it','Turn on alerts, or use a monitoring service as your guardian.']},
+ {t:'Two keys are stolen',l:'The three keys must be kept in really separate places.',p:[
+  ['Owner + guardian','The thief asks for a huge limit and approves it. It applies at once.',scene('bad',who('thief',75),key(112,140),key(112,166),paper(255,118,['Limit: 100 ETH'],'ok'))],
+  ['Owner + savior','The thief marks the account compromised and takes everything as the savior.',scene('bad',who('thief',75),key(112,140),key(112,166),vault(265,'0 ETH',{state:'empty'}))],
+  ['Guardian + savior','The same: one key marks it, the other collects. The owner’s key is not even needed.',scene('bad',who('thief',75),key(112,140),key(112,166),vault(265,'0 ETH',{state:'empty'}))]],
+  r:['bad','Everything is lost at once','Any two of the three keys are enough.'],d:['How to fight it','Keep the three keys in different places, on different devices, with separate backups. A thief can only be in one place at a time. The network forces three different accounts, but it cannot see where you keep the keys.']},
+ {t:'The savior key is lost',l:'Nothing is stolen, but the way out is closed until you name a new savior.',p:[
+  ['Day 0','You notice that you cannot use the savior wallet anymore.',scene('day',who('owner',90,{sad:1}),say(90,'I lost my savior key.',{cx:115}),key(250,150),stamp(268,150,'no'))],
+  ['Day 0','You name a new savior. That takes 14 days.',scene('day',who('owner',65,{up:1}),paper(225,120,['New savior','starts day 14']))],
+  ['Day 0 to 14','Do not mark the account in this time. The ETH would go to the lost savior.',scene('wait',cal(100,120,'14','days'),vault(240,'100 ETH',{left:1}))],
+  ['Day 14','The new savior counts. You are protected again.',scene('good',who('savior',80),vault(240,'100 ETH',{left:1}))]],
+  r:['warn','Fine, unless the account is marked in between','If it is marked while the savior key is lost, nobody can collect the ETH.'],d:['How to avoid it','Test the savior wallet before you rely on it, and keep a backup of its key in another place.']},
+ {t:'Two accounts guard each other',l:'A setup mistake: account A is the guardian of B, and B is the guardian of A.',p:[
+  ['The setup','Each account is the other one’s guardian.',scene('day',vault(95,'50 ETH',{label:'Account A'}),arrow(152,208,130),arrow(208,152,160),vault(265,'50 ETH',{label:'Account B'}))],
+  ['The theft','The thief steals A’s key. A is B’s guardian, so the thief marks B compromised.',scene('bad',who('thief',65),key(102,150),say(65,'B is compromised!',{cx:100}),vault(265,'50 ETH',{state:'frozen',label:'Account B'}))],
+  ['The result','A marked account cannot pay a fee. B can no longer act as A’s guardian.',scene('bad',vault(95,'50 ETH',{state:'frozen',label:'Account B'}),paper(250,118,['Mark A?','No fee'],'no'))],
+  ['What is left','You mark A yourself, with the key the thief also has. It is a race again.',scene('bad',who('owner',70,{up:1}),say(70,'Compromised!',{cx:85}),who('thief',280),say(280,'Me first!',{cx:275}))]],
+  r:['warn','One key switched off your guardian','B loses no ETH: it goes to B’s savior. But A is now like an account without a guardian.'],d:['How to avoid it','Use a guardian account that does nothing else and does not use this feature itself.'],s:'The network does not check for this, to keep marking cheap. It is up to the user.'}]]
+];
+S.push(['Example setups',SETUPS]);
+S.push(['Tokens',[{t:'Tokens (ERC-20)',l:'The network only protects ETH. A token can build the same protection for itself, and reuse your savior and guardian.',setup:{
+  head:['What','Who looks after it'],warn:['Only a demonstration, not finalized','This proposal is about native ETH. This page only shows how a token could follow the same idea in its own contract. The token code here is an example. It compiles against OpenZeppelin 5.7.0 and passes 17 tests of its own, with a stand-in for the system account. It has not been audited or formally verified, and it is not part of the proposal. A token would follow its own guide, which is not written yet.'],extra:()=>TOKEN(),
+  svg:()=>wide(zone(110,'Your ETH'),vault(110,'10 ETH',{left:1,note:'1 ETH a day',label:'Your wallet'}),link(325,178,'the network checks'),zone(390,'System account'),txtBox(390,140,'Your settings'),link(605,458,'the token reads'),zone(670,'Your tokens'),txtBox(670,140,'Token contract')),
+  rows:[['The ETH limit','The network. Every node checks every ETH payment'],['Savior, guardian and “compromised”','The system account. Any smart contract can read them'],['A token’s own limit, a waiting change of it, and how much was spent today','The token contract, in its own storage'],['The wait before a higher token limit counts','The token contract. It is the token’s own time lock, separate from the 14 days of the network, and the token chooses how long it is'],['An account without a guardian or savior','The system account answers with the zero address. Nobody can call as the zero address, so nobody passes the token’s check'],['Token payments','Not the network. Only a token that builds its own limit is protected']],
+  note:['Set once, used by every token that wants it','Tokens are moved by their own contract, so the network’s limit does not see them. A token with its own rate limit can ask the system account who your savior and guardian are, and whether your account is marked compromised. You set them once, for ETH and for every such token. No token does this today. The prototype only offers the questions a token can ask; the rest is up to each token.']}}]]);
+function seq(actors,msgs){const Wd=560,xs=actors.map((_,i)=>80+i*(Wd-160)/(actors.length-1)),H=70+msgs.length*40,mono='ui-monospace,Menlo,monospace';
+  let g=`<rect width="${Wd}" height="${H}" fill="#f7f9fd"/>`+actors.map((a,i)=>`<path d="M${xs[i]} 48V${H-10}" stroke="#9aa6bd" stroke-width="2" stroke-dasharray="5 5"/><rect x="${xs[i]-66}" y="10" width="132" height="38" rx="7" fill="${a[2]||'#dfe5ef'}" stroke="${INK}" stroke-width="2.2"/><text x="${xs[i]}" y="${a[1]?27:34}" text-anchor="middle" font-size="13" font-weight="700" fill="${INK}">${a[0]}</text>`+(a[1]?`<text x="${xs[i]}" y="41" text-anchor="middle" font-size="10.5" fill="${INK}">${a[1]}</text>`:'')).join('');
+  msgs.forEach(([a,b,l,k],i)=>{const y=84+i*40;
+    if(a===b){const w=l.length*6.6+22;g+=`<rect x="${xs[a]-w/2}" y="${y-17}" width="${w}" height="26" rx="6" fill="#fff6d6" stroke="${INK}" stroke-width="1.8"/><text x="${xs[a]}" y="${y}" text-anchor="middle" font-size="12" fill="${INK}">${l}</text>`;return;}
+    const d=xs[b]>xs[a]?1:-1,c=k==='no'?'#b3271e':INK;g+=`<path d="M${xs[a]} ${y}H${xs[b]-d*8}" stroke="${c}" stroke-width="2.2" ${k?'stroke-dasharray="6 4"':''}/><path d="M${xs[b]} ${y}l${-d*10}-5v10z" fill="${c}"/><text x="${(xs[a]+xs[b])/2}" y="${y-7}" text-anchor="middle" font-size="12" font-family="${k?'inherit':mono}" fill="${c}">${l}</text>`;});
+  return `<svg viewBox="0 0 ${Wd} ${H}" role="img" font-family="inherit">${g}</svg>`;}
+function flow(){const m='ui-monospace,Menlo,monospace',b=(x,y,w,t,f,sub)=>`<rect x="${x}" y="${y}" width="${w}" height="${sub?50:38}" rx="7" fill="${f}" stroke="${INK}" stroke-width="2.2"/><text x="${x+w/2}" y="${y+(sub?22:24)}" text-anchor="middle" font-size="13.5" font-weight="700" font-family="${m}" fill="${INK}">${t}</text>`+(sub?`<text x="${x+w/2}" y="${y+40}" text-anchor="middle" font-size="11.5" fill="${INK}">${sub}</text>`:''),a=(d)=>`<path d="${d}" fill="none" stroke="${INK}" stroke-width="2.2" marker-end="url(#ah)"/>`,t=(x,y,l)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="11.5" fill="${INK}">${l}</text>`;
+  return `<svg viewBox="0 0 900 190" role="img" aria-label="transfer and transferFrom both call _transfer, which calls _update, where the check is added" font-family="inherit"><defs><marker id="ah" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0l10 5-10 5z" fill="${INK}"/></marker></defs><rect width="900" height="190" fill="#f7f9fd"/>`
+  +b(20,30,170,'transfer()','#dfe5ef')+b(20,122,170,'transferFrom()','#dfe5ef')+t(105,177,'checks the allowance first')
+  +b(270,76,150,'_transfer()','#dfe5ef')+a('M190 49H230V88H268')+a('M190 141H230V102H268')
+  +b(500,70,180,'_update()','#fff6d6','the token adds its check here')+a('M420 95H498')
+  +b(730,20,150,'System account','#cfe6fb','isCompromised(from)')+b(730,120,150,'Balances','#bfe6d6','the tokens move')+a('M680 85H705V47H728')+a('M680 105H705V143H728')
+  +t(590,58,'OpenZeppelin ERC20 (version 5)')+`</svg>`;}
+const SYS=['System account','0x…5EC5','#cfe6fb'],TOK=['Token contract','ERC-20','#e6d9f7'];
+const TOKEN=()=>`<h3 class="codeh">How a token reads the system account</h3><div class="seqs">
+<figure><figcaption>A normal token payment</figcaption>${seq([['You','','#bfe6d6'],TOK,SYS],[[0,1,'transfer(to, 500)'],[1,2,'isCompromised(you)'],[2,1,'false',1],[1,1,'own limit: 500 of 1,000 a day, fine'],[1,0,'500 tokens sent',1]])}</figure>
+<figure><figcaption>An app you approved pays for you (transferFrom)</figcaption>${seq([['App','you approved it','#dfe5ef'],TOK,SYS],[[0,1,'transferFrom(you, to, 300)'],[1,2,'isCompromised(you)'],[2,1,'false',1],[1,1,'your limit: 800 of 1,000 a day, fine'],[1,0,'300 of your tokens sent',1]])}</figure>
+<figure><figcaption>An approved app tries to take too much</figcaption>${seq([['App','you approved it','#dfe5ef'],TOK,SYS],[[0,1,'transferFrom(you, app, 5000)'],[1,2,'isCompromised(you)'],[2,1,'false',1],[1,1,'your limit: only 200 left today'],[1,0,'refused','no']])}</figure>
+<figure><figcaption>The thief tries, after the account is marked</figcaption>${seq([['Thief','','#d9dbe4'],TOK,SYS],[[0,1,'transfer(thief, 500)'],[1,2,'isCompromised(account)'],[2,1,'true',1],[1,0,'refused','no']])}</figure>
+<figure><figcaption>You raise the token limit: it waits 14 days</figcaption>${seq([['You','','#bfe6d6'],TOK,SYS],[[0,1,'requestLimit(5000)'],[1,2,'isCompromised(you)'],[2,1,'false',1],[1,1,'own storage: 5,000 waits, starts day 14'],[1,1,'until then the limit stays 1,000'],[0,1,'applyLimit(you), day 14'],[1,1,'own storage: limit is now 5,000']])}</figure>
+<figure><figcaption>With a guardian: no wait</figcaption>${seq([['Guardian','','#c5d2f2'],TOK,SYS],[[0,1,'approveLimit(account, …)'],[1,2,'guardianOf(account)'],[2,1,'the guardian’s address',1],[1,1,'the caller is the guardian, fine'],[1,1,'it is exactly the waiting request, fine'],[1,1,'own storage: limit is now 5,000']])}</figure>
+<figure><figcaption>The savior rescues the tokens</figcaption>${seq([['Savior','','#f6c9a8'],TOK,SYS],[[0,1,'rescue(account)'],[1,2,'isCompromised(account)'],[2,1,'true',1],[1,2,'saviorOf(account)'],[2,1,'the savior’s address',1],[1,1,'the caller is the savior, fine'],[1,0,'all tokens of the account',1]])}</figure>
+<figure><figcaption>The guardian lowers the token limit</figcaption>${seq([['Guardian','','#c5d2f2'],TOK,SYS],[[0,1,'lowerLimit(account, 10)'],[1,2,'guardianOf(account)'],[2,1,'the guardian’s address',1],[1,1,'the caller is the guardian, fine'],[1,1,'own storage: limit is now 10 a day']])}</figure></div>
+<h3 class="codeh">One place to add the check</h3><p class="lead">In OpenZeppelin’s ERC-20, <code>transfer()</code> and <code>transferFrom()</code> both call <code>_transfer()</code>, and that calls <code>_update()</code>. A token overrides <code>_update()</code> once, and every way of sending is covered.</p><div class="wide">${flow()}</div><h3 class="codeh">What the token contract could look like</h3>
+<pre class="code">${esc(TOKENCODE).replace(/(\/\/[^\n]*)/g,'<span class="c">$1</span>').replace(/\b(isCompromised|saviorOf|guardianOf)\b/g,'<span class="k">$1</span>')}</pre>`;
+const TOKENCODE=`// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+
+// The three questions a token asks the system account.
+interface IAccountSecurity {
+    function isCompromised(address account) external view returns (bool);
+    // The next two return address(0) when the account has none.
+    // A caller is never address(0), so comparing the answer with msg.sender
+    // is safe. Never send tokens to the answer without checking it first.
+    function saviorOf(address account) external view returns (address);
+    function guardianOf(address account) external view returns (address);
+}
+
+// An ERC-20 with an optional daily sending limit per account.
+// It reuses the savior, the guardian and the "compromised" mark of the
+// system account, and keeps everything else in its own storage.
+abstract contract ERC20SpendingLimit is ERC20 {
+    IAccountSecurity constant SECURITY =
+        IAccountSecurity(0x0000000000000000000000000000000000005EC5);
+
+    // The token's own time lock. It is not the one in the system account:
+    // the token enforces it, and could choose another length.
+    uint64 public constant CHANGE_DELAY = 14 days;
+
+    // The token's own storage: how much each account may send per day.
+    // Zero means the account has no token limit.
+    mapping(address => uint256) public dailyLimit;
+
+    // A new limit that was asked for, and the time from which it counts.
+    struct Waiting { uint256 perDay; uint64 startsAt; }
+    mapping(address => Waiting) public waitingLimit;
+
+    // How much was sent today, and which day that is.
+    mapping(address => uint256) public spentToday;
+    mapping(address => uint256) private _lastDay;
+
+    // OpenZeppelin: transfer() and transferFrom() call _transfer(),
+    // and _transfer() calls _update(). So this runs on every transfer.
+    // The limit is counted on the account the tokens leave (from),
+    // whoever makes the call.
+    function _update(address from, address to, uint256 amount) internal virtual override {
+        if (from != address(0)) {
+            require(!SECURITY.isCompromised(from), "account is compromised");
+            uint256 limit = dailyLimit[from];
+            if (limit != 0) {
+                uint256 today = block.timestamp / 1 days;
+                if (_lastDay[from] != today) {     // a new day: start counting again
+                    _lastDay[from] = today;
+                    spentToday[from] = 0;
+                }
+                spentToday[from] += amount;
+                require(spentToday[from] <= limit, "over the token limit");
+            }
+        }
+        super._update(from, to, amount);
+    }
+
+    // Only the savior, and only after the mark. Not held back by the limit.
+    function rescue(address account) external {
+        require(SECURITY.isCompromised(account), "not compromised");
+        require(msg.sender == SECURITY.saviorOf(account), "not the savior");
+        super._update(account, msg.sender, balanceOf(account));
+    }
+
+    // The owner asks for a new limit. A first limit counts at once.
+    // A change is only written down, and waits 14 days.
+    function requestLimit(uint256 perDay) external {
+        require(perDay != 0, "zero is not allowed");
+        require(!SECURITY.isCompromised(msg.sender), "account is compromised");
+        if (dailyLimit[msg.sender] == 0) {
+            dailyLimit[msg.sender] = perDay;
+            return;
+        }
+        waitingLimit[msg.sender] = Waiting(perDay, uint64(block.timestamp) + CHANGE_DELAY);
+    }
+
+    // After the wait, anyone can make the waiting limit count.
+    function applyLimit(address account) external {
+        Waiting memory w = waitingLimit[account];
+        require(w.startsAt != 0 && block.timestamp >= w.startsAt, "still waiting");
+        dailyLimit[account] = w.perDay;
+        delete waitingLimit[account];
+    }
+
+    // The guardian approves exactly this request, so it counts at once.
+    function approveLimit(address account, uint256 perDay, uint64 startsAt) external {
+        require(msg.sender == SECURITY.guardianOf(account), "not the guardian");
+        Waiting memory w = waitingLimit[account];
+        require(w.startsAt != 0 && w.startsAt == startsAt && w.perDay == perDay, "not this request");
+        dailyLimit[account] = perDay;
+        delete waitingLimit[account];
+    }
+
+    // The owner or the guardian can lower the limit at once.
+    function lowerLimit(address account, uint256 perDay) external {
+        require(msg.sender == account || msg.sender == SECURITY.guardianOf(account), "not allowed");
+        // Only lower. A higher limit, also from the owner, must go through
+        // requestLimit() and wait.
+        require(perDay != 0 && perDay < dailyLimit[account], "not lower");
+        dailyLimit[account] = perDay;
+        delete waitingLimit[account];   // a waiting higher limit is cancelled
+    }
+}`;
+function txtBox(x,y,s){return `<rect x="${x-52}" y="${y-22}" width="104" height="52" rx="6" fill="#dfe5ef" stroke="${INK}" stroke-width="2.4"/><path d="M${x-64} ${y+38}h128l-9-8h-110z" fill="#aeb8c9" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>`+txt(x,y+8,s,{s:12});}
+const flat=S.flatMap(([,c])=>c);let no=0;flat.forEach(x=>{if(x.p)x.no=++no});const id=i=>i?'page-'+i:'rules';
+const setup=(s,i)=>`<section id="panel-${i}" role="tabpanel" aria-label="${s.t}"><h2>${s.t}</h2><p class="lead">${s.l}</p>${s.setup.warn?`<div class="end one" style="margin:0 0 16px"><div class="warn"><h3>${s.setup.warn[0]}</h3><p>${s.setup.warn[1]}</p></div></div>`:""}<div class="wide">${s.setup.svg()}</div><table class="tbl"><thead><tr><th>${(s.setup.head||['If this is stolen','What can be lost'])[0]}</th><th>${(s.setup.head||['If this is stolen','What can be lost'])[1]}</th></tr></thead><tbody>${s.setup.rows.map(([a,b])=>`<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</tbody></table>${s.setup.extra?s.setup.extra():''}<div class="end one"><div class="do"><h3>${s.setup.note[0]}</h3><p>${s.setup.note[1]}</p></div></div></section>`;
+const html=(s,i)=>s.setup?setup(s,i):s.compare?`<section id="panel-${i}" role="tabpanel" aria-label="${s.t}"><h2>${s.t}</h2><p class="lead">${s.l}</p>${COMPARE()}</section>`:s.facts?`<section id="panel-${i}" role="tabpanel" aria-label="${s.t}"><h2>${s.t}</h2><p class="lead">${s.l}</p>${RULES()}</section>`:`<section id="panel-${i}" role="tabpanel" aria-label="${esc(s.t)}"><h2>${s.t}</h2><p class="lead">${s.l}</p><ol class="board">${s.p.map(([w,c,v])=>`<li>${v.replace('role="img"',`role="img" aria-label="${esc(c)}"`)}<div class="cap"><b>${w}</b>${c}</div></li>`).join('')}${s.p.length%2?`<li class="rest">${end(s)}</li></ol>`:'</ol>'+end(s)}${s.s?`<p class="status">${s.s}</p>`:""}</section>`;
+const end=s=>`<div class="end"><div class="${s.r[0]}"><h3>${s.r[1]}</h3><p>${s.r[2]}</p></div><div class="do"><h3>${s.d[0]}</h3><p>${s.d[1]}</p></div></div>`;
+const $=x=>document.getElementById(x);
+$('cast').innerHTML=[['owner','changes settings after 14 days, and can mark the account compromised'],['guardian','(recommended) approves a new limit at once, lowers it, and marks the account compromised'],['savior','collects the ETH, once the owner or guardian has marked the account'],['thief','has stolen the owner’s key']].map(([r,d])=>`<li><i style="background:${C[r]}"></i><b>${NAME[r]}</b> ${d}</li>`).join('');
+let n=0;
+$('nav').innerHTML=S.map(([g,c])=>`<h2>${g}</h2>`+c.map(s=>`<button role="tab" data-i="${n++}">${s.no?s.no+'. ':''}${s.t}</button>`).join('')).join('')+`<h2>Overview</h2><button role="tab" data-i="all">Show all stories</button>`;
+n=0;
+$('pick').innerHTML=S.map(([g,c])=>`<optgroup label="${g}">`+c.map(s=>`<option value="${n++}">${s.no?s.no+'. ':''}${s.t}</option>`).join('')+'</optgroup>').join('')+'<option value="all">Show all stories</option>';
+const tabs=[...document.querySelectorAll('[role=tab]')];
+function show(v,focus){
+  if(v!=='all')v=Math.min(Math.max(+v||0,0),flat.length-1);
+  $('main').innerHTML=v==='all'?flat.map(html).join(''):html(flat[v],v)+`<div class="step">${v?`<button data-go="${v-1}">Back: ${flat[v-1].t}</button>`:'<span></span>'}${v<flat.length-1?`<button data-go="${v+1}">Next: ${flat[v+1].t}</button>`:'<span></span>'}</div>`;
+  tabs.forEach(t=>{const on=t.dataset.i===String(v);t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;if(on&&focus)t.focus();});
+  $('pick').value=v;history.replaceState(null,'','#'+(v==='all'?'all':id(v)));
+}
+$('nav').onclick=e=>{const b=e.target.closest('[role=tab]');if(b)show(b.dataset.i);};
+$('nav').onkeydown=e=>{const i=tabs.indexOf(document.activeElement),d={ArrowDown:1,ArrowUp:-1}[e.key];if(i<0||!d)return;e.preventDefault();show(tabs[(i+d+tabs.length)%tabs.length].dataset.i,true);};
+$('pick').onchange=e=>show(e.target.value);
+$('main').onclick=e=>{const b=e.target.closest('[data-go]');if(b){show(b.dataset.go);scrollTo(0,0);}};
+const h=location.hash.slice(1);show(h==='all'?'all':+h.replace('page-','')||0);
+</script>
+</body>
+</html>
