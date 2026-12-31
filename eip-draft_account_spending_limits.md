@@ -37,8 +37,8 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 | `ACCOUNT_SECURITY_CODE`     | `0xfe`                                       |
 | `CHANGE_DELAY`              | `1209600` seconds (14 days)                  |
 | `LIMITED_SENDER_GAS`        | `COLD_STORAGE_ACCESS + STORAGE_WRITE` (12100) |
-| `SAVIOR_APPROVAL_SLOT`      | `keccak256("accountsecurity.approval.savior") - 1`, which is `0xd36774300de0c615082572556d2bb958473e0884cd8660670efd5d76b899a56f` |
-| `GUARDIAN_APPROVAL_SLOT`    | `keccak256("accountsecurity.approval.guardian") - 1`, which is `0x585690e828ba2a3292ff1824c886048c184f35af563e19f7334b11d200f8c892` |
+| `SAVIOR_APPROVAL_KEY`       | `keccak256("accountsecurity.approval.savior") - 1`, which is `0xd36774300de0c615082572556d2bb958473e0884cd8660670efd5d76b899a56f` |
+| `GUARDIAN_APPROVAL_KEY`     | `keccak256("accountsecurity.approval.guardian") - 1`, which is `0x585690e828ba2a3292ff1824c886048c184f35af563e19f7334b11d200f8c892` |
 
 `COLD_STORAGE_ACCESS`, `WARM_ACCESS` and `STORAGE_WRITE` are defined in [EIP-8038](./eip-8038.md). `now` is the timestamp of the current block.
 
@@ -198,18 +198,18 @@ Below, `account` is `msg.sender` unless it is a parameter. A failed condition re
 
 **`removeSpendingLimit`** requires a limit on an account that is not compromised. The removal is scheduled in the same way. The event reports it with a limit and period of zero.
 
-**`setCompromisedSavior`** requires that the account is not compromised and that `savior` is not the account itself. It rejects the zero address while a limit is set. Naming the active savior cancels a scheduled change. Naming the address that is already scheduled changes nothing and emits no event. Any other address, including the first one and zero for a removal, is scheduled for `now + CHANGE_DELAY`, replacing any change scheduled before.
+**`setCompromisedSavior`** requires that the account is not compromised and that `savior` is not the account itself. It rejects the zero address while a limit is set. Naming the active savior cancels a scheduled change. Any other address, including the first one and zero for a removal, is scheduled for `now + CHANGE_DELAY`, replacing any change scheduled before.
 
 The call MUST be one of the following, and reverts otherwise:
 
 - the top-level call of a transaction whose sender is the account
-- a call by an account whose code is not an EIP-7702 delegation, and whose own storage holds `0x01 || bytes11(0) || savior` at `SAVIOR_APPROVAL_SLOT`
+- a call by an account whose code is not an EIP-7702 delegation, and whose own transient storage ([EIP-1153](./eip-1153.md)) holds `0x01 || bytes11(0) || savior` at `SAVIOR_APPROVAL_KEY`
 
-For the second, `WARM_ACCESS` is charged for reading the code, and then the access to the slot as for `SLOAD`, also if the call reverts. The slot is added to `accessed_storage_keys`. The system contract never writes it.
+If the call is not the first of these, `WARM_ACCESS` is charged for reading the code. If the code is not an EIP-7702 delegation, `WARM_ACCESS` is charged again for reading the transient storage, as for `TLOAD`. Both are charged also if the call then reverts.
 
-An account with a key therefore names its savior with that key. A contract, or an account that disabled its key, first stores the address in its own storage. The leading byte tells a removal, with the zero address, from a slot that was never written.
+An account with a key therefore names its savior with that key. A contract, or an account that disabled its key, first stores the address in its own transient storage, in the same transaction. The leading byte tells a removal, with the zero address, from a key that was never written.
 
-**`setGuardian`** follows the same rules as `setCompromisedSavior`, for the guardian, including the conditions on the call, with `GUARDIAN_APPROVAL_SLOT`. The guardian MAY be the same address as the savior.
+**`setGuardian`** follows the same rules as `setCompromisedSavior`, for the guardian, including the conditions on the call, with `GUARDIAN_APPROVAL_KEY`. The guardian MAY be the same address as the savior.
 
 **`declareCompromised`** requires an active savior and an account that is not yet compromised. It sets `COMPROMISED`, and discards scheduled changes of the limit and the savior that are not yet effective. There is no way back.
 
@@ -247,11 +247,13 @@ Without this, a thief could move the whole balance to a colluding block builder.
 
 Many contracts hold ETH for others and make calls that their users choose. The bridges of rollups do so for every withdrawal. Such a contract never agreed to anything, but `msg.sender` would be its address when a user makes it call the system contract. A stranger could name themselves its savior, wait for `CHANGE_DELAY`, declare it compromised and take everything.
 
-A call by a contract therefore does not show that it agrees. What its users normally cannot choose is what it writes to its own storage, and no other contract can write there. A contract that stored an address at a fixed slot has agreed to it. Upgradeable proxies rely on the same property for the slots of [ERC-1967](./eip-1967.md), and the slots here are derived in the same way, so that no mapping or array of a contract can reach them. A contract that lets others write arbitrary slots, or delegate call arbitrary targets, is already under their control.
+A call by a contract therefore does not show that it agrees. What its users normally cannot choose is what it writes to its own storage, and no other contract can write there. A contract that stored an address at a fixed key has agreed to it. Upgradeable proxies rely on the same property for the slots of [ERC-1967](./eip-1967.md), and the keys here are derived in the same way, so that no mapping or array of a contract can reach them.
 
-This lets existing contracts opt in. An upgradeable wallet can add the write in an upgrade, and a multisig whose owners can approve a delegate call can do so without one. A bridge stays safe: a stranger can make it call the system contract, but cannot make it write the slot. Nothing is executed for the check, which is one storage read. Asking the contract with [ERC-1271](./eip-1271.md) would bring signatures back, which a session key may be able to produce as well.
+The approval is in transient storage, which is empty at the start of every transaction. An approval in permanent storage would stay behind. Whoever once controlled a contract, such as its deployer or an earlier implementation, could leave one for a stranger to use years later, and a contract unable to write the slot could not even cancel the change. A transient approval is gone with the transaction that used it. It also cannot be repeated later to postpone a scheduled change.
 
-The same check applies to every later change, since whoever names the savior and the guardian gets everything in the end. An approval remains in the slot until it is overwritten. Repeating an approved call changes nothing, so it cannot be used to postpone a scheduled change. Contracts SHOULD still write the approval, make the call and clear the slot in one transaction.
+This lets existing contracts opt in. An upgradeable wallet can add the write in an upgrade, and a multisig whose owners can approve a delegate call can do so without one. A bridge stays safe: a stranger can make it call the system contract, but cannot make it write its transient storage. Nothing is executed for the check, which is one read. Asking the contract with [ERC-1271](./eip-1271.md) would bring signatures back, which a session key may be able to produce as well.
+
+The same check applies to every later change, since whoever names the savior and the guardian gets everything in the end.
 
 The code of a delegated account is in the same position as a contract. A wallet may let a session key or a module make calls without value, and would thereby hand it the whole balance 14 days later. But such an account has a key, so more can be asked of it: its savior and guardian are only accepted from a transaction that it sends to the system contract itself. This excludes sponsored transactions for these calls. For everything else, the code of an account that has opted in can act for it like its key.
 
@@ -342,7 +344,7 @@ Charging would make most ETH sent by contracts 2100 gas more expensive for users
 
 ## Backwards Compatibility
 
-This change requires a hard fork. Accounts that do not opt in keep their gas costs. Contracts cannot be opted in by others. Those deployed before activation can only opt in if they are able to write the approval slots. Block access lists contain one more storage key for each transaction sender and each account sending ETH.
+This change requires a hard fork. Accounts that do not opt in keep their gas costs. Contracts cannot be opted in by others. Those deployed before activation can only opt in if they are able to write the approval keys in their transient storage. Block access lists contain one more storage key for each transaction sender and each account sending ETH.
 
 A contract holding ETH for others can opt in. Its transfers can then fail although its balance is sufficient. Contracts already have to handle failing transfers.
 
@@ -404,13 +406,17 @@ A savior who also is the guardian can take all ETH of an account at any time aft
 
 ### Contracts that opted in
 
-A contract can opt in at any time after it was deployed, if its code is able to write the approval slots, be it in its constructor, in an upgrade or through a delegate call. Those who deposit into a contract SHOULD check `saviorOf`, `guardianOf`, `pendingSaviorOf` and `pendingGuardianOf` for it, and keep doing so, as a change is announced `CHANGE_DELAY` before it applies. Block explorers SHOULD show them. The records also outlast the contract: if it is destroyed in the transaction that created it, and other code is later deployed at the same address with `CREATE2`, the savior and the guardian still apply to it.
+A contract can opt in at any time after it was deployed, if its code is able to write the approval keys in its transient storage, be it in its constructor, in an upgrade or through a delegate call. Those who deposit into a contract SHOULD check `saviorOf`, `guardianOf`, `pendingSaviorOf` and `pendingGuardianOf` for it, and keep doing so, as a change is announced `CHANGE_DELAY` before it applies. Block explorers SHOULD show them. The records also outlast the contract: if it is destroyed in the transaction that created it, and other code is later deployed at the same address with `CREATE2`, the savior and the guardian still apply to it.
 
-A contract that opts in SHOULD NOT make calls to targets chosen by others, as they could then declare it compromised, set its limit to zero or schedule the removal of its limit. It MUST NOT let others choose what it writes to its storage or which code it delegate calls, in its constructor or later, unless its address commits to that choice.
+A contract that opts in SHOULD NOT make calls to targets chosen by others, as they could then declare it compromised, set its limit to zero or schedule the removal of its limit.
+
+A contract that lets others choose what it writes to its transient storage, or which code it delegate calls, lets them name its savior and guardian. Most such contracts are under the control of those callers anyway. One that is not, for example because it checks its balance after the delegate call, loses its ETH to them `CHANGE_DELAY` later. No deployed contract of this kind is known to the author, and none was searched for on chain.
 
 ### Changes scheduled before a key was replaced
 
-Disabling or replacing a leaked key does not cancel what a thief has scheduled with it. If the thief named itself as savior and guardian, it can take everything once both become active. After replacing a key, owners MUST check for scheduled changes of the limit, the savior and the guardian, and cancel them. Wallets SHOULD do both in one transaction.
+Disabling or replacing a leaked key does not cancel what a thief has scheduled with it. If the thief named itself as savior and guardian, it can take everything once both become active. After replacing a key, owners MUST check for scheduled changes of the limit, the savior and the guardian, and cancel them.
+
+An account that disables its key with EIP-7851 cannot cancel in the same transaction, as its code is still an EIP-7702 delegation until that transaction ends. It can only cancel afterwards, through its code, and only if that code is able to store the approval. Owners MUST NOT disable the key of an account that has opted in for wallet code that cannot. Otherwise only a declaration by the guardian is left.
 
 Protection starts no earlier than `CHANGE_DELAY` after the savior and the guardian were registered.
 
@@ -454,7 +460,7 @@ A limited sender can invalidate its own pooled transactions by spending the allo
 
 ### Contracts with several users of one key
 
-Any code that can make an account call arbitrary targets, such as a wallet with session keys, can also call the system contract in its name. It cannot name a savior or a guardian for an account that has a key. But once the account has opted in, it can declare the account compromised, which is immediate and permanent, set the limit to zero, and schedule a removal of the limit. It cannot replace the savior or the guardian of a contract either, unless it can also make the contract write its approval slots. Wallets MUST exclude `ACCOUNT_SECURITY_ADDRESS` from what such keys may call.
+Any code that can make an account call arbitrary targets, such as a wallet with session keys, can also call the system contract in its name. It cannot name a savior or a guardian for an account that has a key. But once the account has opted in, it can declare the account compromised, which is immediate and permanent, set the limit to zero, and schedule a removal of the limit. It cannot replace the savior or the guardian of a contract either, unless it can also make the contract write its approval keys. Wallets MUST exclude `ACCOUNT_SECURITY_ADDRESS` from what such keys may call.
 
 ## Copyright
 

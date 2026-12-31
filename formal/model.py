@@ -169,12 +169,11 @@ class Model:
     def set_savior(self, s, now, a, account):  # setCompromisedSavior
         b = self.b
         h = self.resolve(s, now)
-        active, sched = self.saviors(s, now)
+        active, _ = self.saviors(s, now)
         ok = b.and_(b.not_(b.eq(a, account)), b.not_(h["comp"]), b.not_(b.and_(b.eq(a, 0), h["lim"])))
         change = b.not_(b.eq(a, active))
         eff = now if self.mut == "savior_at_once" else b.add(now, DELAY)
-        same = b.and_(sched, change, b.eq(a, s["nSav"]))  # scheduled already: repeating it must not postpone it
-        return self.pick(ok, self.pick(same, s, self.store_saviors(s, active, change, a, eff)), s), ok
+        return self.pick(ok, self.store_saviors(s, active, change, a, eff), s), ok
 
     def set_guardian(self, s, now, a, account):  # setGuardian
         n, ok = self.set_savior(self.as_savior(s), now, a, account)

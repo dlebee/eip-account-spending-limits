@@ -75,15 +75,29 @@ removed function, and no way around the rule of finding 8 for the first registra
 
 The fix of finding 21 was made after this round, and no auditor has checked it.
 
-## Version D
+## Round 4, version D
 
-Following another review on the forum, version D lets a contract approve its savior and guardian in a fixed slot of its own storage,
-which replaces the rule that it can only name them in its constructor. Findings 1, 8, 21 and 25 are about who may name them, so they
-have to be judged again for this rule. Version D has not been audited yet.
+Following another review on the forum, version D lets a contract approve its savior and guardian in its own storage, which replaces
+the rule that it can only name them in its constructor.
+
+Auditor: one new agent running Claude Mythos 5.2, on the code at [`7bfc97c`](https://github.com/dlebee/go-ethereum/commit/7bfc97c),
+where the approval was in permanent storage. It found no way for somebody who never controlled a contract to pass the check, and no
+fault in the gas or the block access list of the new read. Findings 1, 8 and 21 still hold.
+
+| # | Severity | Finding | Also in `main` | Status |
+| --- | --- | --- | --- | --- |
+| 28 | Medium | An approval in permanent storage stays behind. Whoever once controlled a contract could leave one, invisible in the system contract, for a stranger to use later. A contract unable to write the slot could not cancel | no | Fixed: the approval is in transient storage, and gone with the transaction |
+| 29 | Medium | An account cannot disable its key and cancel a change of a thief in one transaction, and never if its wallet code cannot store the approval | no | Text: owners must not disable the key for such wallet code. Open as a question |
+| 30 | Low | A contract that lets anyone delegate call any code, but checks its balance afterwards, was safe before and is not with this rule | no | Text. No such contract is known |
+| 31 | Low | An approval written without a successful call could be used later by a session key | no | Fixed with finding 28 |
+| 32 | Info | Repeating a call after the change took effect emitted a misleading event. The blob pool skipped a recheck after a reorganization to an earlier time | no | Fixed |
+
+The change to transient storage was made after this round, and no auditor has checked it. With it, the rule that scheduling the same
+address again changes nothing was removed, as nothing can be repeated in a later transaction.
 
 ## Known limits of the fixes
 
-- Since version D, existing contract wallets can opt in if they can write the approval slots. Others still cannot.
+- Since version D, existing contract wallets can opt in if they can write the approval keys in their transient storage. Others still cannot.
 - An account with a key cannot name or replace its savior and guardian with a sponsored transaction.
 - A contract that opts in when created and also makes calls chosen by its users is still exposed.
 - The pools do not recheck the gas of transactions they accepted before the sender set its first limit.
