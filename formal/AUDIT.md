@@ -19,7 +19,7 @@ Auditors: two agents running Claude Opus 5.6. One read the specification, one th
 | 4 | Low | The pools keep transactions that a declaration or a used up allowance made invalid, and check fees one by one instead of together | yes | Fixed |
 | 5 | Low | Gas estimates fail for limited accounts if a fee cap is given | yes | Fixed |
 | 6 | Low | A limit removed long ago still costs 14200 gas per outflow | yes | Reduced to the two storage reads, 4200 gas |
-| 7 | Info | `declareCompromisedBySig` hashes its message before charging gas | not determined | Open. About 1.6 µs per call, not a practical attack |
+| 7 | Info | `declareCompromisedBySig` hashes its message before charging gas | not determined | Gone: the function was removed after round 2 |
 
 The specification agent also reported 3 medium, 4 low and 2 informational points. They led to clearer text about using several
 chains, accounts that guard each other, and what to do after a key leaked. One stays partly open: the order of storage accesses and the
@@ -53,6 +53,13 @@ opt in an account of somebody else, or make sequential and parallel execution di
 | 20 | Info | One error value stands for two different failures, and has no code for tracers. A check near the gas cap of a transaction has the wrong error label | yes | Open. No effect was found |
 
 The table summarises 14 findings of the specification agent and 7 of the code agent.
+
+## After round 2
+
+Following [a review on the forum](https://ethereum-magicians.org/t/protocol-enforced-account-spending-limits/31046/4),
+`declareCompromisedBySig` was removed. This change was made after both rounds and no auditor has checked it. It only removes code: the
+function, its message digest and its use of `ECRECOVER`. Finding 7 and the part of finding 10 about a signature without expiry no
+longer apply.
 
 ## Known limits of the fixes
 

@@ -94,16 +94,8 @@ def main():
             send(a, token, "approve(address,uint256)", dapp.addr, MAX)
         send(guarded, SYSTEM, "setSpendingLimit(uint256,uint64)", ETH, 86400)
         send(guarded, token, "setSpendingLimit(uint128,uint64)", 10 * ETH, 86400)
-        # A stop order, signed ahead of time and left with a watchtower. It must not be
-        # the savior, who could then sweep at will.
-        typed = json.dumps({
-            "types": {"EIP712Domain": [{"name": "name", "type": "string"}, {"name": "version", "type": "string"},
-                                       {"name": "chainId", "type": "uint256"}, {"name": "verifyingContract", "type": "address"}],
-                      "DeclareCompromised": [{"name": "account", "type": "address"}]},
-            "primaryType": "DeclareCompromised",
-            "domain": {"name": "AccountSecurity", "version": "1", "chainId": 1337, "verifyingContract": SYSTEM},
-            "message": {"account": guarded.addr}})
-        sig = sh("cast", "wallet", "sign", "--private-key", guarded.key, "--data", typed).stdout.strip()[2:]
+        # A watchtower is the guardian. It must not be the savior, who could then sweep
+        # at will.
 
         for name, a in (("wallet_policy_only", legacy), ("protocol_limit", guarded)):
             row = res[name] = {}
@@ -139,8 +131,8 @@ def main():
         send(thief, thief.addr)
         res["pool"] = {"submitted": 4, "mined": mined, "chain_alive": int(sh("cast", "block-number", *RPC).stdout) > head}
 
-        # The watchtower relays the stop order, and the savior rescues what is left.
-        send(tower, SYSTEM, "declareCompromisedBySig(address,uint8,bytes32,bytes32)", guarded.addr, int(sig[128:130], 16), "0x" + sig[:64], "0x" + sig[64:128])
+        # The watchtower declares the account compromised, and the savior rescues what is left.
+        send(tower, SYSTEM, "declareCompromisedFor(address)", guarded.addr)
         rec = res["recovery"] = {"compromised": call(SYSTEM, "isCompromised(address)(bool)", guarded.addr)}
         rec["thief_blocked"] = not send(thief, guarded.addr, "drain(address,uint256)", thief.addr, 1, check=False, extra=["--gas-limit", 300000])[0]
         rec["owner_transaction"] = send(guarded, safe, check=False, extra=["--gas-limit", 50000])[2][-120:]

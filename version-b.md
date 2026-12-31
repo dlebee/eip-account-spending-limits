@@ -44,19 +44,20 @@ All findings are listed in [`formal/AUDIT.md`](./formal/AUDIT.md). It is an AI a
 | The savior may declare | no | yes | The savior can take everything at any time |
 | A separate guardian may declare | no | yes | One more address to choose, two more slots |
 
-Version B combines the second and the last option. They are independent, so either can be dropped.
+Version B first combined the second and the last option. After [further review](https://ethereum-magicians.org/t/protocol-enforced-account-spending-limits/31046/4),
+it now uses only the last one and removes `declareCompromisedBySig`. A guardian covers what the signature was for, and without the
+signature no rule about old and new keys is needed at all. The first problem is gone with it.
+
+What is lost is a fallback for an owner whose guardian is lost or does not react, and who cannot pay for a transaction. A delegated
+account can still declare through its code in a transaction that somebody else pays for.
 
 ## Open questions
 
 1. Should a limit require a guardian, or only recommend one?
 2. Is an address that can disable the account, but not take the funds, acceptable to users?
-3. Should `declareCompromisedBySig` stay at all, once there is a guardian?
-4. Is there a safe way for existing contract wallets to opt in?
-5. If an account returns to an earlier post-quantum key, a declaration signed with it counts again. Is a nonce needed?
+3. Is there a safe way for existing contract wallets to opt in?
 
 ## Status
 
 The prototype implements version B on the [`version-b` branch of the geth fork](https://github.com/dlebee/go-ethereum/compare/account-spending-limits...version-b).
 A test runs the attack above: without a reaction the thief takes everything, and with the guardian the savior recovers it.
-
-EIP-8585 is not implemented in geth. Its effect on `ECRECOVER` was only simulated in a test.

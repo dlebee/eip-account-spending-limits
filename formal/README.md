@@ -28,7 +28,7 @@ cannot replace the savior or the guardian within 14 days, again with no earlier 
 - **The Go code itself.** The proofs are about the model. The link is the replay: the same functions, run on numbers, match geth's
   result and all six storage slots on 16,000 randomized transactions. That is strong evidence, not a proof.
 - **That every outflow is checked.** The places where geth lowers a balance were listed by hand and are covered by tests.
-- Gas costs, reverts of call frames, signature checks, block access lists, and the transaction pool.
+- Gas costs, reverts of call frames, block access lists, and the transaction pool.
 - **That whoever calls for an account speaks for its owner.** The audit found a critical flaw of this kind: anyone could opt in
   contracts that make calls chosen by their users. The rule against it, on the code of the account, is tested but not modelled.
 - Balances: a transfer can also fail because the account is empty.

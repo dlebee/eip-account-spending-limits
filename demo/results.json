@@ -7,8 +7,8 @@
   },
   "protocol_limit": {
     "policy_blocks_5_eth_through_wallet": true,
-    "fee_burn_response": "ned an error response: error code -32000: transaction fee exceeds account spending limit: available 999997393770334544, pooled fees with tx 10000000000000000000",
-    "eth_lost": 0.9900026062296654,
+    "fee_burn_response": "ned an error response: error code -32000: transaction fee exceeds account spending limit: available 999998004608800216, pooled fees with tx 10000000000000000000",
+    "eth_lost": 0.9900019953911998,
     "tokens_lost": 10.0
   },
   "pool": {
@@ -19,8 +19,8 @@
   "recovery": {
     "compromised": "true",
     "thief_blocked": true,
-    "owner_transaction": "sponse: error code -32000: transaction fee exceeds account spending limit: available 0, pooled fees with tx 578996250000",
-    "eth_rescued": 99.00575944032602,
+    "owner_transaction": "sponse: error code -32000: transaction fee exceeds account spending limit: available 0, pooled fees with tx 227343650000",
+    "eth_rescued": 99.00575534630337,
     "eth_left": 0.0,
     "tokens_rescued": 990.0
   },

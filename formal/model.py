@@ -184,7 +184,7 @@ class Model:
         if self.mut == "guardian_not_checked": return True
         return self.b.eq(self.guardians(s, now)[0], caller)
 
-    def declare(self, s, now):  # declareCompromised, declareCompromisedBySig, declareCompromisedFor
+    def declare(self, s, now):  # declareCompromised, declareCompromisedFor
         b = self.b
         h = self.resolve(s, now)
         active, _ = self.saviors(s, now)
