@@ -21,7 +21,7 @@ for i, tr in enumerate(json.load(open(sys.argv[1]))):
     s, me = decode(tr["slots"]), int(tr["self"], 16)
     for j, st in enumerate(tr["steps"]):
         op, now = st["op"], st["now"]
-        a, b, caller, fee, refund = (int(st[k], 16) for k in ("a", "b", "caller", "fee", "refund"))
+        a, b, caller, due, fee, refund = (int(st[k], 16) for k in ("a", "b", "caller", "due", "fee", "refund"))
         h = m.resolve(s, now); limited = fee > 0 and m.restricted(h)
         valid, ok = not (limited and fee > m.available(h)), False
         if valid:
@@ -31,6 +31,10 @@ for i, tr in enumerate(json.load(open(sys.argv[1]))):
             elif op == "remove_limit": s, ok = m.set_limit(s, now, False, 0, 0)
             elif op == "set_savior": s, ok = m.set_savior(s, now, a, me)
             elif op == "set_guardian": s, ok = m.set_guardian(s, now, a, me)
+            elif op == "lower_limit":
+                if m.may_confirm(s, now, caller): s, ok = m.lower_limit(s, now, a, b)
+            elif op == "confirm_limit":
+                if m.may_confirm(s, now, caller): s, ok = m.confirm_limit(s, now, a, b, due)
             elif op == "declare_for":
                 if m.may_declare(s, now, caller): s, ok = m.declare(s, now)
             elif op == "declare": s, ok = m.declare(s, now)
@@ -42,5 +46,5 @@ for i, tr in enumerate(json.load(open(sys.argv[1]))):
             if bad <= 3: print(f"MISMATCH trace {i} step {j}: {st}\n  model {valid, ok} {s}\n  geth  {want}")
             s = want
         stats[op, "invalid" if not valid else "ok" if ok else "rejected"] += 1
-for k, v in sorted(stats.items()): print(f"{k[0]:13} {k[1]:9} {v}")
+for k, v in sorted(stats.items()): print(f"{k[0]:17} {k[1]:9} {v}")
 print(f"{sum(stats.values())} transactions, {bad} mismatches"); sys.exit(bool(bad))

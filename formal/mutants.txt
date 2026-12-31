@@ -1,15 +1,28 @@
-CAUGHT  ignore_rate              counterexample in order/meaning, thief/debit, thief/credit, thief/set_limit, thief/remove_limit, thief/declare
-CAUGHT  round_up                 counterexample in bucket/split, thief/debit, thief/credit, thief/set_limit, thief/remove_limit, thief/declare
+CAUGHT  ignore_rate              counterexample in order/meaning, thief/debit, thief/credit, thief/set_limit, thief/remove_limit, thief/declare, thief/lower_limit, guardian/only_lowers
+CAUGHT  round_up                 counterexample in bucket/split, thief/debit, thief/credit, thief/set_limit, thief/remove_limit, thief/declare, thief/lower_limit
 CAUGHT  keep_updated             counterexample in bucket/split, thief/debit, thief/credit, thief/set_limit, thief/remove_limit, thief/declare
-CAUGHT  reset_spent              counterexample in thief/set_limit, owner/cancel_limit
+CAUGHT  reset_spent              counterexample in thief/set_limit, thief/lower_limit, guardian/only_lowers, confirm/keeps_spent, owner/cancel_limit
 CAUGHT  compromised_spends       counterexample in compromised/debit
 CAUGHT  limit_without_savior     counterexample in has_savior/set_limit, owner/first_limit
-CAUGHT  ignore_savior_change     counterexample in has_savior/set_limit, owner/first_limit
+CAUGHT  ignore_savior_change     counterexample in owner/first_limit
 CAUGHT  weaken_at_once           counterexample in thief/set_limit, thief/remove_limit
-CAUGHT  savior_at_once           counterexample in savior_kept/set_savior, guardian_kept/set_guardian
+CAUGHT  savior_at_once           counterexample in savior_kept/set_savior
 CAUGHT  declare_without_savior   counterexample in wellformed/declare
 CAUGHT  declare_keeps_next       counterexample in wellformed/declare, killswitch/sweep
-CAUGHT  limit_without_guardian   counterexample in has_savior/set_limit, owner/first_limit
-CAUGHT  ignore_guardian_change   counterexample in has_savior/set_limit, owner/first_limit
-CAUGHT  guardian_at_once         counterexample in has_savior/set_guardian, guardian_kept/set_guardian
-CAUGHT  guardian_not_checked     counterexample in guardian/only
+CAUGHT  ignore_guardian_change   counterexample in owner/first_limit
+CAUGHT  guardian_at_once         counterexample in guardian_kept/set_guardian
+CAUGHT  guardian_not_checked     counterexample in declare_for/only, savior/never_declares, guardian/never_sweeps
+CAUGHT  savior_declares          counterexample in declare_for/only, savior/never_declares, guardian/never_sweeps
+CAUGHT  guardian_raises          counterexample in thief/lower_limit, guardian/only_lowers
+CAUGHT  confirm_by_anyone        counterexample in confirm/only
+CAUGHT  confirm_any_limit        counterexample in confirm/exact_limit
+CAUGHT  confirm_any_time         counterexample in confirm/exact_limit
+CAUGHT  confirm_leaks            counterexample in confirm/exact_limit
+CAUGHT  confirm_removal          counterexample in confirm/exact_limit
+CAUGHT  zero_limit               counterexample in wellformed/set_limit, wellformed/lower_limit
+CAUGHT  same_roles               counterexample in roles/set_savior, roles/set_guardian
+CAUGHT  savior_removed           counterexample in wellformed/set_savior, has_savior/set_savior, savior_stays/set_savior
+CAUGHT  declare_keeps_guardian   counterexample in wellformed/declare
+CAUGHT  roles_after_compromise   counterexample in wellformed/set_savior, wellformed/set_guardian, compromised/set_savior, frozen/set_savior, frozen/set_guardian
+CAUGHT  lower_compromised        counterexample in frozen/lower_limit
+CAUGHT  lower_keeps_pending      counterexample in guardian/only_lowers

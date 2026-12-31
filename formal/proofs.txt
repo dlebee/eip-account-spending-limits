@@ -1,73 +1,117 @@
-PROVED  lemma/monotone                 0.2s  a<=b and c>=0 imply a*c<=b*c
-PROVED  lemma/rate                     0.2s  a stronger limit restores no more than the original one in the same time
-PROVED  encoding/header                0.2s  the header slot decodes to what was encoded
-PROVED  encoding/pending               0.2s  same for the pending limit slot
-PROVED  encoding/savior                0.2s  same for the pending savior slot
-PROVED  encoding/slots                 0.2s  no two accounts or fields share a slot
-PROVED  encoding/overflow              0.3s  256-bit arithmetic of the accounting never wraps
-PROVED  order/reflexive                0.2s  a limit is as strong as itself
-PROVED  order/meaning                  0.2s  a tightening allows neither a larger burst nor a higher rate
-PROVED  bucket/monotone                0.2s  waiting never lowers the allowance, and it never exceeds the limit
-PROVED  bucket/split                   0.0s  extra updates never help a thief, and cost the owner at most 1 wei each
-PROVED  bucket/refill                  0.0s  after one quiet period the whole allowance is back
-PROVED  init/storage                   0.0s  empty storage satisfies the invariants
-PROVED  init/time_passes               0.0s  and so does the mere passing of time
-PROVED  wellformed/debit               0.0s  debit keeps the storage well-formed
-PROVED  has_savior/debit               0.0s  debit never leaves a limited account without a savior and a guardian, at any later time
-PROVED  wellformed/credit              0.0s  credit keeps the storage well-formed
-PROVED  has_savior/credit              0.0s  credit never leaves a limited account without a savior and a guardian, at any later time
+PROVED  lemma/monotone                 0.1s  a<=b and c>=0 imply a*c<=b*c
+PROVED  lemma/rate                     0.1s  a stronger limit restores no more than the original one in the same time
+PROVED  encoding/header                0.1s  the header slot decodes to what was encoded
+PROVED  encoding/pending               0.1s  same for the pending limit slot
+PROVED  encoding/savior                0.1s  same for the pending savior and guardian slots
+PROVED  encoding/slots                 0.0s  no two accounts or fields share a slot
+PROVED  encoding/overflow              0.2s  256-bit arithmetic of the accounting never wraps
+PROVED  order/reflexive                0.1s  a limit is as strong as itself
+PROVED  order/meaning                  0.1s  a tightening allows neither a larger burst nor a higher rate
+PROVED  bucket/monotone                0.1s  waiting never lowers the allowance, and it never exceeds the limit
+PROVED  bucket/split                   0.1s  extra updates never help a thief, and cost the owner at most 1 wei each
+PROVED  bucket/refill                  0.1s  after one quiet period the whole allowance is back
+PROVED  init/storage                   0.1s  empty storage satisfies the invariants
+PROVED  init/time_passes               0.1s  and so does the mere passing of time
+PROVED  wellformed/debit               0.1s  debit keeps the storage well-formed
+PROVED  has_savior/debit               0.1s  debit never leaves a limited account without a savior, at any later time
+PROVED  wellformed/credit              0.1s  credit keeps the storage well-formed
+PROVED  has_savior/credit              0.1s  credit never leaves a limited account without a savior, at any later time
 PROVED  wellformed/set_limit           0.1s  set_limit keeps the storage well-formed
-PROVED  has_savior/set_limit           0.0s  set_limit never leaves a limited account without a savior and a guardian, at any later time
+PROVED  has_savior/set_limit           0.1s  set_limit never leaves a limited account without a savior, at any later time
 PROVED  wellformed/remove_limit        0.0s  remove_limit keeps the storage well-formed
-PROVED  has_savior/remove_limit        0.0s  remove_limit never leaves a limited account without a savior and a guardian, at any later time
+PROVED  has_savior/remove_limit        0.0s  remove_limit never leaves a limited account without a savior, at any later time
 PROVED  wellformed/set_savior          0.0s  set_savior keeps the storage well-formed
-PROVED  has_savior/set_savior          0.1s  set_savior never leaves a limited account without a savior and a guardian, at any later time
-PROVED  wellformed/set_guardian        0.0s  set_guardian keeps the storage well-formed
-PROVED  has_savior/set_guardian        0.1s  set_guardian never leaves a limited account without a savior and a guardian, at any later time
-PROVED  wellformed/declare             0.0s  declare keeps the storage well-formed
-PROVED  has_savior/declare             0.1s  declare never leaves a limited account without a savior and a guardian, at any later time
-PROVED  killswitch/available           0.1s  the kill switch of a limited account always works
-PROVED  init/thief                     0.0s  the bound holds when the thief starts
-PROVED  thief/debit                    0.1s  debit by a thief keeps the bound
-PROVED  thief/credit                   0.0s  credit by a thief keeps the bound
+PROVED  has_savior/set_savior          0.0s  set_savior never leaves a limited account without a savior, at any later time
+PROVED  wellformed/set_guardian        0.1s  set_guardian keeps the storage well-formed
+PROVED  has_savior/set_guardian        0.1s  set_guardian never leaves a limited account without a savior, at any later time
+PROVED  wellformed/declare             0.1s  declare keeps the storage well-formed
+PROVED  has_savior/declare             0.0s  declare never leaves a limited account without a savior, at any later time
+PROVED  wellformed/lower_limit         0.1s  lower_limit keeps the storage well-formed
+PROVED  has_savior/lower_limit         0.1s  lower_limit never leaves a limited account without a savior, at any later time
+PROVED  wellformed/confirm_limit       0.1s  confirm_limit keeps the storage well-formed
+PROVED  has_savior/confirm_limit       0.1s  confirm_limit never leaves a limited account without a savior, at any later time
+PROVED  roles/init                     0.1s  empty storage has no address in two roles
+PROVED  roles/time_passes              0.1s  nor does the passing of time put one in two roles
+PROVED  roles/debit                    0.1s  debit never makes one address both savior and guardian
+PROVED  savior_stays/debit             0.1s  after debit, an account that had a savior still has one, at any later time
+PROVED  roles/credit                   0.1s  credit never makes one address both savior and guardian
+PROVED  savior_stays/credit            0.1s  after credit, an account that had a savior still has one, at any later time
+PROVED  roles/set_limit                0.1s  set_limit never makes one address both savior and guardian
+PROVED  savior_stays/set_limit         0.1s  after set_limit, an account that had a savior still has one, at any later time
+PROVED  roles/remove_limit             0.1s  remove_limit never makes one address both savior and guardian
+PROVED  savior_stays/remove_limit      0.1s  after remove_limit, an account that had a savior still has one, at any later time
+PROVED  roles/set_savior               0.1s  set_savior never makes one address both savior and guardian
+PROVED  savior_stays/set_savior        0.1s  after set_savior, an account that had a savior still has one, at any later time
+PROVED  roles/set_guardian             0.0s  set_guardian never makes one address both savior and guardian
+PROVED  savior_stays/set_guardian      0.1s  after set_guardian, an account that had a savior still has one, at any later time
+PROVED  roles/declare                  0.1s  declare never makes one address both savior and guardian
+PROVED  savior_stays/declare           0.1s  after declare, an account that had a savior still has one, at any later time
+PROVED  roles/lower_limit              0.1s  lower_limit never makes one address both savior and guardian
+PROVED  savior_stays/lower_limit       0.1s  after lower_limit, an account that had a savior still has one, at any later time
+PROVED  roles/confirm_limit            0.1s  confirm_limit never makes one address both savior and guardian
+PROVED  savior_stays/confirm_limit     0.0s  after confirm_limit, an account that had a savior still has one, at any later time
+PROVED  roles/not_the_account          0.1s  an account can't be its own savior or guardian
+PROVED  killswitch/available           0.0s  the kill switch of a limited account always works
+PROVED  init/thief                     0.1s  the bound holds when the thief starts
+PROVED  thief/debit                    0.3s  debit by a thief keeps the bound
+PROVED  thief/credit                   0.4s  credit by a thief keeps the bound
 PROVED  thief/set_limit                0.3s  set_limit by a thief keeps the bound
-PROVED  thief/remove_limit             0.1s  remove_limit by a thief keeps the bound
-PROVED  thief/set_savior               0.0s  set_savior by a thief keeps the bound
-PROVED  thief/set_guardian             0.0s  set_guardian by a thief keeps the bound
+PROVED  thief/remove_limit             0.2s  remove_limit by a thief keeps the bound
+PROVED  thief/set_savior               0.1s  set_savior by a thief keeps the bound
+PROVED  thief/set_guardian             0.1s  set_guardian by a thief keeps the bound
 PROVED  thief/declare                  0.1s  declare by a thief keeps the bound
-PROVED  thief/conclusion               0.0s  hence stolen <= limit + limit * t / period
-PROVED  savior_kept/debit              0.0s  debit by a thief can't replace the savior within 14 days
-PROVED  savior_kept/credit             0.0s  credit by a thief can't replace the savior within 14 days
+PROVED  thief/lower_limit              0.4s  lower_limit by a thief keeps the bound
+PROVED  thief/conclusion               0.1s  hence stolen <= limit + limit * t / period
+PROVED  savior_kept/debit              0.1s  debit by a thief can't replace the savior within 14 days
+PROVED  savior_kept/credit             0.1s  credit by a thief can't replace the savior within 14 days
 PROVED  savior_kept/set_limit          0.0s  set_limit by a thief can't replace the savior within 14 days
-PROVED  savior_kept/remove_limit       0.0s  remove_limit by a thief can't replace the savior within 14 days
-PROVED  savior_kept/set_savior         0.0s  set_savior by a thief can't replace the savior within 14 days
+PROVED  savior_kept/remove_limit       0.1s  remove_limit by a thief can't replace the savior within 14 days
+PROVED  savior_kept/set_savior         0.1s  set_savior by a thief can't replace the savior within 14 days
 PROVED  savior_kept/set_guardian       0.0s  set_guardian by a thief can't replace the savior within 14 days
 PROVED  savior_kept/declare            0.0s  declare by a thief can't replace the savior within 14 days
+PROVED  savior_kept/lower_limit        0.0s  lower_limit by a thief can't replace the savior within 14 days
 PROVED  guardian_kept/debit            0.0s  debit by a thief can't replace the guardian within 14 days
 PROVED  guardian_kept/credit           0.0s  credit by a thief can't replace the guardian within 14 days
 PROVED  guardian_kept/set_limit        0.0s  set_limit by a thief can't replace the guardian within 14 days
 PROVED  guardian_kept/remove_limit     0.0s  remove_limit by a thief can't replace the guardian within 14 days
-PROVED  guardian_kept/set_savior       0.0s  set_savior by a thief can't replace the guardian within 14 days
-PROVED  guardian_kept/set_guardian     0.0s  set_guardian by a thief can't replace the guardian within 14 days
+PROVED  guardian_kept/set_savior       0.1s  set_savior by a thief can't replace the guardian within 14 days
+PROVED  guardian_kept/set_guardian     0.1s  set_guardian by a thief can't replace the guardian within 14 days
 PROVED  guardian_kept/declare          0.0s  declare by a thief can't replace the guardian within 14 days
-PROVED  guardian/can_declare           0.0s  the guardian can declare a limited account compromised, whatever happened to its key
-PROVED  guardian/only                  0.0s  nobody else can use the declaration of the guardian
-PROVED  owner/cancel_guardian          0.0s  the owner can cancel a scheduled guardian change
-PROVED  owner/first_limit              0.0s  when a first limit is set, no change of the savior or guardian is on its way
+PROVED  guardian_kept/lower_limit      0.0s  lower_limit by a thief can't replace the guardian within 14 days
+PROVED  guardian/can_declare           0.1s  the guardian can declare a limited account compromised, whatever happened to its key
+PROVED  declare_for/only               0.1s  nobody but the guardian can declare for an account
+PROVED  savior/never_declares          0.0s  the savior, who would get the funds, can never declare an account compromised
+PROVED  guardian/never_sweeps          0.1s  whoever declares for an account can't take its funds afterwards
+PROVED  owner/cancel_guardian          0.1s  the owner can cancel a scheduled guardian change
+PROVED  owner/first_limit              0.1s  when a first limit is set, no change of the savior or guardian is on its way
+PROVED  confirm/only                   0.1s  only the guardian can confirm or lower a limit, and nobody at all without one
+PROVED  guardian/only_lowers           0.1s  on its own, a guardian can only make the limit stricter, and never changes a savior or guardian
+PROVED  confirm/alone                  0.0s  a guardian has nothing to confirm unless the account has scheduled it
+PROVED  confirm/exact_limit            0.0s  a confirmation applies the limit it names, of the scheduling it names, never removes the limit, and changes nothing else
+PROVED  confirm/keeps_spent            0.1s  a confirmed limit still counts what was already spent
 PROVED  compromised/debit              0.0s  after the kill switch, debit moves no ETH, never lifts it and keeps the savior
-PROVED  compromised/credit             0.0s  after the kill switch, credit moves no ETH, never lifts it and keeps the savior
+PROVED  compromised/credit             0.1s  after the kill switch, credit moves no ETH, never lifts it and keeps the savior
 PROVED  compromised/set_limit          0.0s  after the kill switch, set_limit moves no ETH, never lifts it and keeps the savior
+PROVED  frozen/set_limit               0.0s  after the kill switch, set_limit is refused and changes nothing
 PROVED  compromised/remove_limit       0.0s  after the kill switch, remove_limit moves no ETH, never lifts it and keeps the savior
+PROVED  frozen/remove_limit            0.0s  after the kill switch, remove_limit is refused and changes nothing
 PROVED  compromised/set_savior         0.0s  after the kill switch, set_savior moves no ETH, never lifts it and keeps the savior
+PROVED  frozen/set_savior              0.0s  after the kill switch, set_savior is refused and changes nothing
 PROVED  compromised/set_guardian       0.0s  after the kill switch, set_guardian moves no ETH, never lifts it and keeps the savior
-PROVED  compromised/declare            0.0s  after the kill switch, declare moves no ETH, never lifts it and keeps the savior
+PROVED  frozen/set_guardian            0.1s  after the kill switch, set_guardian is refused and changes nothing
+PROVED  compromised/declare            0.1s  after the kill switch, declare moves no ETH, never lifts it and keeps the savior
+PROVED  frozen/declare                 0.1s  after the kill switch, declare is refused and changes nothing
+PROVED  compromised/lower_limit        0.1s  after the kill switch, lower_limit moves no ETH, never lifts it and keeps the savior
+PROVED  frozen/lower_limit             0.0s  after the kill switch, lower_limit is refused and changes nothing
+PROVED  compromised/confirm_limit      0.1s  after the kill switch, confirm_limit moves no ETH, never lifts it and keeps the savior
+PROVED  frozen/confirm_limit           0.0s  after the kill switch, confirm_limit is refused and changes nothing
 PROVED  killswitch/sweep               0.0s  afterwards exactly the active savior can sweep
-PROVED  killswitch/no_early_sweep      0.0s  before it nobody can sweep
-PROVED  owner/cancel_limit             0.0s  the owner can cancel a scheduled weakening
-PROVED  owner/cancel_savior            0.0s  the owner can cancel a scheduled savior change
-PROVED  not_opted_in/debit             0.0s  debit never fails nor writes for accounts that did not opt in
-PROVED  not_opted_in/credit            0.0s  credit never fails nor writes for accounts that did not opt in
-PROVED  fees/covered                   0.0s  a valid transaction's prepaid fee is always recorded
+PROVED  killswitch/no_early_sweep      0.1s  before it nobody can sweep
+PROVED  owner/cancel_limit             0.1s  the owner can cancel a scheduled weakening
+PROVED  owner/cancel_savior            0.1s  the owner can cancel a scheduled savior change
+PROVED  not_opted_in/debit             0.1s  debit never fails nor writes for accounts that did not opt in
+PROVED  not_opted_in/credit            0.1s  credit never fails nor writes for accounts that did not opt in
+PROVED  fees/covered                   0.1s  a valid transaction's prepaid fee is always recorded
 PROVED  fees/exact                     0.1s  after the refund exactly the fee paid counts against the limit
 
-71 of 71 proved, assumptions of 64 checked to be satisfiable
+115 of 115 proved, assumptions of 108 checked to be satisfiable

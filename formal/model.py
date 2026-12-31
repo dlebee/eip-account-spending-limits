@@ -152,37 +152,78 @@ class Model:
         h = self.resolve(s, now)
         active, sched = self.saviors(s, now)
         saved = b.and_(b.not_(b.eq(active, 0)), b.not_(sched))
-        guardian, g_sched = self.guardians(s, now)
-        guarded = b.and_(b.not_(b.eq(guardian, 0)), b.not_(g_sched))
-        if self.mut == "limit_without_guardian": guarded = True
-        if self.mut == "ignore_guardian_change": guarded = b.not_(b.eq(guardian, 0))
+        settled = True if self.mut == "ignore_guardian_change" else b.not_(self.guardians(s, now)[1])
         if self.mut == "limit_without_savior": saved = True
         if self.mut == "ignore_savior_change": saved = b.not_(b.eq(active, 0))
-        valid = b.or_(b.not_(has), b.and_(b.le(0, l), b.lt(l, 2**88), b.lt(0, p), b.lt(p, 2**32)))
-        ok = b.and_(valid, b.not_(h["comp"]), b.or_(h["lim"], b.and_(has, saved, guarded)))
+        valid = b.or_(b.not_(has), b.and_(self.positive(l), b.lt(l, 2**88), b.lt(0, p), b.lt(p, 2**32)))
+        ok = b.and_(valid, b.not_(h["comp"]), b.or_(h["lim"], b.and_(has, saved, settled)))
         at_once = b.or_(b.not_(h["lim"]), b.and_(has, self.stronger(l, p, h["lmt"], h["per"])))
         if self.mut == "weaken_at_once": at_once = True
         now_ = dict(self.install(h, has, l, p, now), pend=False)
         later = dict(h, pend=True, pHas=has, pLmt=b.ite(has, l, 0), pPer=b.ite(has, p, 0), pEff=b.add(now, DELAY))
         return self.pick(ok, self.pick(at_once, now_, later), s), ok
 
-    def set_savior(self, s, now, a, account):  # setCompromisedSavior
+    def positive(self, l):  # a limit of zero can't be set
+        return self.b.le(0, l) if self.mut == "zero_limit" else self.b.lt(0, l)
+
+    def set_role(self, s, now, a, account, guardian):  # setRole
+        b = self.b
+        mine, other = (self.as_savior(s), s) if guardian else (s, self.as_savior(s))
+        h = self.resolve(s, now)
+        active, _ = self.saviors(mine, now)
+        taken, coming = self.saviors(other, now)
+        # A savior can be replaced, not removed. The zero address only cancels the first one.
+        removable = b.or_(guardian, b.not_(b.eq(a, 0)), b.eq(active, 0))
+        if self.mut == "savior_removed": removable = True
+        # The account, its savior and its guardian are three addresses.
+        distinct = b.or_(b.eq(a, 0), b.and_(b.not_(b.eq(a, taken)), b.not_(b.and_(coming, b.eq(a, other["nSav"])))))
+        if self.mut == "same_roles": distinct = True
+        alive = True if self.mut == "roles_after_compromise" else b.not_(h["comp"])
+        ok = b.and_(b.not_(b.eq(a, account)), alive, removable, distinct)
+        change = b.not_(b.eq(a, active))
+        eff = b.add(now, DELAY)
+        if self.mut == ("guardian_at_once" if guardian else "savior_at_once"): eff = now
+        n = self.pick(ok, self.store_saviors(mine, active, change, a, eff), mine)
+        if guardian: return dict(s, gua=n["sav"], gP=n["nP"], gEff=n["nEff"], nGua=n["nSav"]), ok
+        return dict(s, sav=n["sav"], nP=n["nP"], nEff=n["nEff"], nSav=n["nSav"]), ok
+
+    def set_savior(self, s, now, a, account): return self.set_role(s, now, a, account, False)  # setCompromisedSavior
+
+    def set_guardian(self, s, now, a, account): return self.set_role(s, now, a, account, True)  # setGuardian
+
+    def may_confirm(self, s, now, caller):  # the authorization of confirmSpendingLimit and of lowerSpendingLimit
+        if self.mut == "confirm_by_anyone": return True
+        active = self.guardians(s, now)[0]
+        return self.b.and_(self.b.not_(self.b.eq(active, 0)), self.b.eq(active, caller))
+
+    def lower_limit(self, s, now, l, p):  # lowerSpendingLimit
         b = self.b
         h = self.resolve(s, now)
-        active, _ = self.saviors(s, now)
-        ok = b.and_(b.not_(b.eq(a, account)), b.not_(h["comp"]), b.not_(b.and_(b.eq(a, 0), h["lim"])))
-        change = b.not_(b.eq(a, active))
-        eff = now if self.mut == "savior_at_once" else b.add(now, DELAY)
-        return self.pick(ok, self.store_saviors(s, active, change, a, eff), s), ok
+        valid = b.and_(self.positive(l), b.lt(l, 2**88), b.lt(0, p), b.lt(p, 2**32))
+        lower = True if self.mut == "guardian_raises" else self.stronger(l, p, h["lmt"], h["per"])
+        alive = True if self.mut == "lower_compromised" else b.not_(h["comp"])
+        ok = b.and_(valid, alive, h["lim"], lower)
+        return self.pick(ok, dict(self.install(h, True, l, p, now), pend=self.mut == "lower_keeps_pending" and h["pend"]), s), ok
 
-    def set_guardian(self, s, now, a, account):  # setGuardian
-        n, ok = self.set_savior(self.as_savior(s), now, a, account)
-        if self.mut == "guardian_at_once": n = dict(n, nEff=self.b.ite(n["nP"], now, n["nEff"]))
-        return dict(s, gua=n["sav"], gP=n["nP"], gEff=n["nEff"], nGua=n["nSav"]), ok
+    def confirm_limit(self, s, now, l, p, due):  # confirmSpendingLimit, never for the removal
+        b = self.b
+        h = self.resolve(s, now)
+        same = b.and_(b.eq(l, h["pLmt"]), b.eq(p, h["pPer"]), b.eq(due, h["pEff"]))
+        if self.mut == "confirm_any_limit": same = True
+        if self.mut == "confirm_any_time": same = b.and_(b.eq(l, h["pLmt"]), b.eq(p, h["pPer"]))
+        higher = True if self.mut == "confirm_removal" else h["pHas"]
+        ok = b.and_(b.not_(h["comp"]), h["pend"], higher, same)
+        new = dict(self.install(h, h["pHas"], h["pLmt"], h["pPer"], now), pend=False)
+        if self.mut == "confirm_leaks": new = dict(new, gEff=now)
+        return self.pick(ok, new, s), ok
 
     def may_declare(self, s, now, caller):  # the authorization of declareCompromisedFor
+        b = self.b
         if self.mut == "guardian_not_checked": return True
-        return self.b.eq(self.guardians(s, now)[0], caller)
+        gua, sav = self.guardians(s, now)[0], self.saviors(s, now)[0]
+        by_guardian = b.and_(b.not_(b.eq(gua, 0)), b.eq(gua, caller))
+        if self.mut == "savior_declares": return b.or_(by_guardian, b.and_(b.not_(b.eq(sav, 0)), b.eq(sav, caller)))
+        return by_guardian
 
     def declare(self, s, now):  # declareCompromised, declareCompromisedFor
         b = self.b
@@ -191,6 +232,7 @@ class Model:
         ok = b.and_(b.not_(h["comp"]), b.not_(b.eq(active, 0)))
         if self.mut == "declare_without_savior": ok = b.not_(h["comp"])
         new = self.store_saviors(dict(h, comp=True, pend=False), active, False, 0, 0)
+        if self.mut != "declare_keeps_guardian": new = dict(new, gua=self.guardians(s, now)[0], gP=False, gEff=0, nGua=0)
         if self.mut == "declare_keeps_next": new = dict(h, comp=True, pend=False)
         return self.pick(ok, new, s), ok
 

@@ -1,4 +1,4 @@
-# Audit of versions B, C and D
+# Audit of versions B to F
 
 **This is an AI audit, not a review by a human security expert, and it does not replace one.** Each auditor is a fresh Claude agent
 that did not write the code. Findings in the code were reproduced with a test before fixing them, findings in the text were checked by reading. The same AI
@@ -94,6 +94,30 @@ fault in the gas or the block access list of the new read. Findings 1, 8 and 21 
 
 The change to transient storage was made after this round, and no auditor has checked it. With it, the rule that scheduling the same
 address again changes nothing was removed, as nothing can be repeated in a later transaction.
+
+## Round 5, an earlier draft of version F
+
+Auditors: two agents running Claude Opus 5.6. They read a draft in which a fourth role, separate from the guardian, could confirm
+every scheduled change. That draft was not published. Nothing critical or high was found. Its main finding was that a confirmation was
+not tied to one scheduling: a confirmation prepared for a change that the owner then cancelled could be used when a thief scheduled
+the same change again. The design was then simplified to the three roles of version F, where a confirmation names the time the change
+was scheduled for, only a limit can be confirmed, and never its removal.
+
+## Round 6, version F
+
+Auditor: one agent running Claude Mythos 5.2, on the code at `ba72ee7` and the text of the same day. It found no way to break the rules
+of the three roles in the system contract. It did not run the full test suite, the linter, the pools or parallel execution.
+
+| # | Severity | Finding | Also in `main` | Status |
+| --- | --- | --- | --- | --- |
+| 33 | Medium | A guardian scheduled by a thief survived the declaration and could not be cancelled anymore. It had no power in the system contract, but `guardianOf` would return it 14 days later, to tokens that consult it | no | Fixed: a declaration drops a scheduled guardian. Test and proof added |
+| 34 | Medium | Two accounts that are each other's guardian: with the key of one, a thief declares the other compromised. That one can never pay a fee again, so it can no longer declare or lower the limit for the first | no | Text: forbidden for users. Not enforced, as longer chains of accounts could not be detected anyway |
+| 35 | Low | The text said that only the account and one declaration can lower an allowance. The guardian can also lower the limit, any number of times | no | Text corrected |
+| 36 | Low | The events do not tell whether the account or its guardian acted | no | Stated in the text. Open |
+| 37 | Info | A confirmation also applies a scheduled limit with a lower amount and a faster refill, not only a higher amount | no | Wording corrected |
+| 38 | Info | Three deliberate defects survived the proofs, two of them caught by the replay only | no | Properties added, all 28 defects now break a proof |
+
+The fixes for this round were made after it, and no auditor has checked them.
 
 ## Known limits of the fixes
 
