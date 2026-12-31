@@ -37,6 +37,8 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 | `ACCOUNT_SECURITY_CODE`     | `0xfe`                                       |
 | `CHANGE_DELAY`              | `1209600` seconds (14 days)                  |
 | `LIMITED_SENDER_GAS`        | `COLD_STORAGE_ACCESS + STORAGE_WRITE` (12100) |
+| `SAVIOR_APPROVAL_SLOT`      | `keccak256("accountsecurity.approval.savior") - 1`, which is `0xd36774300de0c615082572556d2bb958473e0884cd8660670efd5d76b899a56f` |
+| `GUARDIAN_APPROVAL_SLOT`    | `keccak256("accountsecurity.approval.guardian") - 1`, which is `0x585690e828ba2a3292ff1824c886048c184f35af563e19f7334b11d200f8c892` |
 
 `COLD_STORAGE_ACCESS`, `WARM_ACCESS` and `STORAGE_WRITE` are defined in [EIP-8038](./eip-8038.md). `now` is the timestamp of the current block.
 
@@ -146,7 +148,7 @@ If [EIP-8141](./eip-8141.md) is active, the following applies to frame transacti
 - When `APPROVE` collects `max_cost` from the payer, `debit(payer, max_cost)` is evaluated as part of `APPROVE`, which may write the header slot of the payer although the frame is static. If it returns `False`, `APPROVE` reverts the frame as it does for an insufficient balance. The debit is reverted together with the collection. `payer_refund` is recorded with `credit`.
 - When a frame transfers a non-zero `frame.value` to a target other than `tx.sender`, `debit(tx.sender, frame.value)` is evaluated after the balance check. If it returns `False`, the frame reverts as it does for an insufficient balance.
 - The rules for transaction fees above do not apply to frame transactions. The header key of `tx.sender` is still added to `accessed_storage_keys`.
-- The first of the three conditions for naming a savior or a guardian is replaced: the call is accepted from a `SENDER` frame whose resolved target is `ACCOUNT_SECURITY_ADDRESS`, after a `VERIFY` frame whose resolved target is `tx.sender` executed the default code. This is the condition of [EIP-8585](./eip-8585.md) for setting a key. The other two conditions are unchanged. `ORIGIN` MUST NOT be used for this check, as it is the caller of the frame.
+- The first of the two conditions for naming a savior or a guardian is replaced: the call is accepted from a `SENDER` frame whose resolved target is `ACCOUNT_SECURITY_ADDRESS`, after a `VERIFY` frame whose resolved target is `tx.sender` executed the default code. This is the condition of [EIP-8585](./eip-8585.md) for setting a key. The other condition is unchanged. `ORIGIN` MUST NOT be used for this check, as it is the caller of the frame.
 - Such a frame executes the interface natively. Frames of other modes with this target revert.
 - Transaction pools check `tx.fees.max_fee` against what is available to the payer.
 
@@ -196,19 +198,18 @@ Below, `account` is `msg.sender` unless it is a parameter. A failed condition re
 
 **`removeSpendingLimit`** requires a limit on an account that is not compromised. The removal is scheduled in the same way. The event reports it with a limit and period of zero.
 
-**`setCompromisedSavior`** requires that the account is not compromised and that `savior` is not the account itself. It rejects the zero address while a limit is set. Naming the active savior cancels a scheduled change. Any other address, including the first one and zero for a removal, is scheduled for `now + CHANGE_DELAY`, replacing any change scheduled before.
+**`setCompromisedSavior`** requires that the account is not compromised and that `savior` is not the account itself. It rejects the zero address while a limit is set. Naming the active savior cancels a scheduled change. Naming the address that is already scheduled changes nothing and emits no event. Any other address, including the first one and zero for a removal, is scheduled for `now + CHANGE_DELAY`, replacing any change scheduled before.
 
 The call MUST be one of the following, and reverts otherwise:
 
 - the top-level call of a transaction whose sender is the account
-- a call by an account that was created in the current transaction, in the sense of [EIP-6780](./eip-6780.md), and has no code yet. This is the case in its constructor.
-- a call by an account that has an active savior, and whose code is neither empty nor an EIP-7702 delegation
+- a call by an account whose code is not an EIP-7702 delegation, and whose own storage holds `0x01 || bytes11(0) || savior` at `SAVIOR_APPROVAL_SLOT`
 
-`WARM_ACCESS` is charged whenever the call is not the first of these, also if it then reverts.
+For the second, `WARM_ACCESS` is charged for reading the code, and then the access to the slot as for `SLOAD`, also if the call reverts. The slot is added to `accessed_storage_keys`. The system contract never writes it.
 
-An account with a key therefore names its savior with that key, and a contract in its constructor. A contract, or an account that disabled its key, can replace a savior through its code, but cannot name its first one that way.
+An account with a key therefore names its savior with that key. A contract, or an account that disabled its key, first stores the address in its own storage. The leading byte tells a removal, with the zero address, from a slot that was never written.
 
-**`setGuardian`** follows the same rules as `setCompromisedSavior`, for the guardian, including the conditions on the call, with the guardian in place of the savior. The guardian MAY be the same address as the savior.
+**`setGuardian`** follows the same rules as `setCompromisedSavior`, for the guardian, including the conditions on the call, with `GUARDIAN_APPROVAL_SLOT`. The guardian MAY be the same address as the savior.
 
 **`declareCompromised`** requires an active savior and an account that is not yet compromised. It sets `COMPROMISED`, and discards scheduled changes of the limit and the savior that are not yet effective. There is no way back.
 
@@ -242,13 +243,17 @@ EIP-7851 lets an account disable its key, after which wallet code can enforce a 
 
 Without this, a thief could move the whole balance to a colluding block builder. Validity uses the maximum fee, as the balance check does. The actual fee is what is recorded.
 
-### Contracts can only opt in when created
+### Contracts approve in their own storage
 
 Many contracts hold ETH for others and make calls that their users choose. The bridges of rollups do so for every withdrawal. Such a contract never agreed to anything, but `msg.sender` would be its address when a user makes it call the system contract. A stranger could name themselves its savior, wait for `CHANGE_DELAY`, declare it compromised and take everything.
 
-A call by a contract therefore does not show that it agrees. Its constructor does, as the author wrote it. Contracts deployed before activation cannot opt in, which includes existing contract wallets. Accounts that disabled their key with EIP-7851 cannot either, as they can be such contracts too. They have to opt in before.
+A call by a contract therefore does not show that it agrees. What its users normally cannot choose is what it writes to its own storage, and no other contract can write there. A contract that stored an address at a fixed slot has agreed to it. Upgradeable proxies rely on the same property for the slots of [ERC-1967](./eip-1967.md), and the slots here are derived in the same way, so that no mapping or array of a contract can reach them. A contract that lets others write arbitrary slots, or delegate call arbitrary targets, is already under their control.
 
-The same holds for the code of a delegated account. A wallet may let a session key or a module make calls without value, and would thereby hand it the whole balance 14 days later. A delegation can also be created for an address whose key nobody knows, which then is a contract in all but name. The first savior and guardian of an account with a key are therefore only accepted from a transaction that the account sends to the system contract itself. The same applies to every later change of the two, since whoever names them gets everything in the end. This excludes sponsored transactions for these calls. For everything else, the code of an account that has opted in can act for it like its key.
+This lets existing contracts opt in. An upgradeable wallet can add the write in an upgrade, and a multisig whose owners can approve a delegate call can do so without one. A bridge stays safe: a stranger can make it call the system contract, but cannot make it write the slot. Nothing is executed for the check, which is one storage read. Asking the contract with [ERC-1271](./eip-1271.md) would bring signatures back, which a session key may be able to produce as well.
+
+The same check applies to every later change, since whoever names the savior and the guardian gets everything in the end. An approval remains in the slot until it is overwritten. Repeating an approved call changes nothing, so it cannot be used to postpone a scheduled change. Contracts SHOULD still write the approval, make the call and clear the slot in one transaction.
+
+The code of a delegated account is in the same position as a contract. A wallet may let a session key or a module make calls without value, and would thereby hand it the whole balance 14 days later. But such an account has a key, so more can be asked of it: its savior and guardian are only accepted from a transaction that it sends to the system contract itself. This excludes sponsored transactions for these calls. For everything else, the code of an account that has opted in can act for it like its key.
 
 ### No bypass
 
@@ -337,9 +342,9 @@ Charging would make most ETH sent by contracts 2100 gas more expensive for users
 
 ## Backwards Compatibility
 
-This change requires a hard fork. Accounts that do not opt in keep their gas costs. Contracts deployed before activation cannot be opted in, by themselves or by others. Block access lists contain one more storage key for each transaction sender and each account sending ETH.
+This change requires a hard fork. Accounts that do not opt in keep their gas costs. Contracts cannot be opted in by others. Those deployed before activation can only opt in if they are able to write the approval slots. Block access lists contain one more storage key for each transaction sender and each account sending ETH.
 
-A new contract holding ETH for others can opt in when it is created. Its transfers can then fail although its balance is sufficient. Contracts already have to handle failing transfers.
+A contract holding ETH for others can opt in. Its transfers can then fail although its balance is sufficient. Contracts already have to handle failing transfers.
 
 ## Test Cases
 
@@ -399,9 +404,9 @@ A savior who also is the guardian can take all ETH of an account at any time aft
 
 ### Contracts that opted in
 
-Whether a contract opted in is not visible in its code, since only its constructor can do so. Those who deposit into a contract deployed after activation SHOULD check `saviorOf` and `guardianOf` for it, and block explorers SHOULD show them. The records also outlast the contract: if it is destroyed in the transaction that created it, and other code is later deployed at the same address with `CREATE2`, the savior and the guardian still apply to it.
+A contract can opt in at any time after it was deployed, if its code is able to write the approval slots, be it in its constructor, in an upgrade or through a delegate call. Those who deposit into a contract SHOULD check `saviorOf`, `guardianOf`, `pendingSaviorOf` and `pendingGuardianOf` for it, and keep doing so, as a change is announced `CHANGE_DELAY` before it applies. Block explorers SHOULD show them. The records also outlast the contract: if it is destroyed in the transaction that created it, and other code is later deployed at the same address with `CREATE2`, the savior and the guardian still apply to it.
 
-A contract that opts in MUST NOT make calls to targets chosen by others, as they could then change its limit, savior and guardian. Its constructor MUST NOT make calls or delegate calls chosen by whoever deploys it, as with a proxy that runs initialization data, unless the address commits to that data.
+A contract that opts in SHOULD NOT make calls to targets chosen by others, as they could then declare it compromised, set its limit to zero or schedule the removal of its limit. It MUST NOT let others choose what it writes to its storage or which code it delegate calls, in its constructor or later, unless its address commits to that choice.
 
 ### Changes scheduled before a key was replaced
 
@@ -441,7 +446,7 @@ An account whose limit does not cover the maximum fee cannot send transactions, 
 
 If others can make an account send ETH, as with most contracts, they can use up its allowance and block everyone else until it is restored. Vaults, pools, bridges and other contracts holding ETH for several users therefore SHOULD NOT opt in by default.
 
-If such a contract opts in anyway when it is created, its limit SHOULD be well above the outflow expected at its busiest, so that it only stops an unusual drain. Raising a limit that turns out too low takes `CHANGE_DELAY`. The savior also matters more here: once the contract is declared compromised, all withdrawals stop and the savior can move the funds of every user.
+If such a contract opts in anyway, its limit SHOULD be well above the outflow expected at its busiest, so that it only stops an unusual drain. Raising a limit that turns out too low takes `CHANGE_DELAY`. The savior also matters more here: once the contract is declared compromised, all withdrawals stop and the savior can move the funds of every user.
 
 ### Transaction pools
 
@@ -449,7 +454,7 @@ A limited sender can invalidate its own pooled transactions by spending the allo
 
 ### Contracts with several users of one key
 
-Any code that can make an account call arbitrary targets, such as a wallet with session keys, can also call the system contract in its name. It cannot name a savior or a guardian for an account that has a key. But once the account has opted in, it can declare the account compromised, which is immediate and permanent, set the limit to zero, and schedule a removal of the limit. For a contract, and for an account that disabled its key, it can also replace the savior and the guardian. Wallets MUST exclude `ACCOUNT_SECURITY_ADDRESS` from what such keys may call.
+Any code that can make an account call arbitrary targets, such as a wallet with session keys, can also call the system contract in its name. It cannot name a savior or a guardian for an account that has a key. But once the account has opted in, it can declare the account compromised, which is immediate and permanent, set the limit to zero, and schedule a removal of the limit. It cannot replace the savior or the guardian of a contract either, unless it can also make the contract write its approval slots. Wallets MUST exclude `ACCOUNT_SECURITY_ADDRESS` from what such keys may call.
 
 ## Copyright
 

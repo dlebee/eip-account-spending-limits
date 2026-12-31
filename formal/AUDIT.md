@@ -1,4 +1,4 @@
-# Audit of versions B and C
+# Audit of versions B, C and D
 
 **This is an AI audit, not a review by a human security expert, and it does not replace one.** Each auditor is a fresh Claude agent
 that did not write the code. Findings in the code were reproduced with a test before fixing them, findings in the text were checked by reading. The same AI
@@ -75,9 +75,15 @@ removed function, and no way around the rule of finding 8 for the first registra
 
 The fix of finding 21 was made after this round, and no auditor has checked it.
 
+## Version D
+
+Following another review on the forum, version D lets a contract approve its savior and guardian in a fixed slot of its own storage,
+which replaces the rule that it can only name them in its constructor. Findings 1, 8, 21 and 25 are about who may name them, so they
+have to be judged again for this rule. Version D has not been audited yet.
+
 ## Known limits of the fixes
 
-- Existing contract wallets, and accounts that already disabled their key, can no longer opt in.
+- Since version D, existing contract wallets can opt in if they can write the approval slots. Others still cannot.
 - An account with a key cannot name or replace its savior and guardian with a sponsored transaction.
 - A contract that opts in when created and also makes calls chosen by its users is still exposed.
 - The pools do not recheck the gas of transactions they accepted before the sender set its first limit.
