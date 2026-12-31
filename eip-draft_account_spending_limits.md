@@ -360,7 +360,7 @@ This proposal builds on the gas rules of the Glamsterdam upgrade. Since EIP-2780
 | Transfer to a new account                    | 204600           | 204600       | 216700  |
 | Example of a transfer by a delegated account | 30610            | 30610        | 42710   |
 
-Registering a savior or a guardian costs about 130000 gas each, setting the first limit 138000, a declaration up to 156000, and a sweep 48000. All but the sweep are mostly state creation.
+Registering a savior or a guardian costs about 130000 gas each, setting the first limit 138000, a declaration up to 276000, and a sweep 48000. The declaration costs most when a savior and a guardian became active without a later write, as it then stores both. All but the sweep are mostly state creation.
 
 The work for clients was measured with a block of 1500 transfers from different senders. This is the worst case for the added read, as each transfer needs another one. Times are the median of three runs including the state root, without signature recovery, on an Apple M3 Pro with 51500 accounts on disk.
 

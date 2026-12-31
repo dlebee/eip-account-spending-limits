@@ -111,13 +111,32 @@ of the three roles in the system contract. It did not run the full test suite, t
 | # | Severity | Finding | Also in `main` | Status |
 | --- | --- | --- | --- | --- |
 | 33 | Medium | A guardian scheduled by a thief survived the declaration and could not be cancelled anymore. It had no power in the system contract, but `guardianOf` would return it 14 days later, to tokens that consult it | no | Fixed: a declaration drops a scheduled guardian. Test and proof added |
-| 34 | Medium | Two accounts that are each other's guardian: with the key of one, a thief declares the other compromised. That one can never pay a fee again, so it can no longer declare or lower the limit for the first | no | Text: forbidden for users. Not enforced, as longer chains of accounts could not be detected anyway |
+| 34 | Medium | Two accounts that are each other's guardian: with the key of one, a thief declares the other compromised. That one can never pay a fee again, so it can no longer declare or lower the limit for the first | no | Text: users are warned. Not enforced, as a check would add cost to every declaration and could not detect longer chains of accounts |
 | 35 | Low | The text said that only the account and one declaration can lower an allowance. The guardian can also lower the limit, any number of times | no | Text corrected |
 | 36 | Low | The events do not tell whether the account or its guardian acted | no | Stated in the text. Open |
 | 37 | Info | A confirmation also applies a scheduled limit with a lower amount and a faster refill, not only a higher amount | no | Wording corrected |
 | 38 | Info | Three deliberate defects survived the proofs, two of them caught by the replay only | no | Properties added, all 28 defects now break a proof |
 
-The fixes for this round were made after it, and no auditor has checked them.
+The fixes for this round were made after it. Round 7 checked them.
+
+## Round 7, version F after the fixes
+
+Auditor: one agent running Claude Mythos 5.2, on the code at `494e076`, which has the same content as the published `version-f`. It
+was given 15 rules as the author states them, and checked each with 18 tests of its own, not with the existing ones: the three roles
+and that they differ, who can name whom and when, what the guardian can and cannot do, that the savior can never declare, that the
+limit is only turned off by the account after the delay, that a limit of zero is refused, that a declaration drops everything that is
+scheduled and freezes the rest, that a change already due at the declaration counts, that receiving ETH never counts, what one stolen
+key yields, the declaration in a transaction paid by another account, and the zero address for a missing role. All 15 hold. It also
+checked that every read, write and log of the declaration is charged, and that running out of gas leaves all slots untouched.
+
+It did not check the model and the proofs, the pools, parallel execution, frame transactions, the approval path for contracts, or the
+existing tests.
+
+| # | Severity | Finding | Also in `main` | Status |
+| --- | --- | --- | --- | --- |
+| 39 | Low | The text gave 156000 gas as the most a declaration costs. It is about 276000 when a savior and a guardian became active without a later write, as the declaration then stores both | no | Text corrected |
+| 40 | Info | If the account cancels a confirmed limit and schedules the same one again in the same second, the same confirmation is accepted again. It yields the limit that was already confirmed, and matters only for a guardian contract that accepts signatures which can be replayed | no | Open |
+| 41 | Info | With a stolen guardian key, a thief can keep the limit at one wei, so that the owner cannot replace the guardian. The only way out is the declaration in a transaction paid by another account, and the sweep by the savior | no | As designed. Stated in the text on the guardian |
 
 ## Known limits of the fixes
 

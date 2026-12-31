@@ -57,7 +57,8 @@ The savior still cannot declare an account compromised, and declaring still move
 
 An AI audit of this version found nothing critical or high. Two medium findings: a guardian scheduled by a thief survived the
 declaration and would have become visible to tokens, which is fixed, and two accounts that guard each other can be silenced with one
-key, which the text now forbids. See [`formal/AUDIT.md`](./formal/AUDIT.md), round 6.
+key, which the text now warns against. The protocol does not check for it, as that would add cost to every declaration and could not
+catch longer chains. A second audit then checked 15 rules of this version with tests of its own and found all of them to hold. See [`formal/AUDIT.md`](./formal/AUDIT.md), rounds 6 and 7.
 
 ## Not included
 
